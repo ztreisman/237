@@ -16,6 +16,7 @@ Decides how many rings of {3,7} embed in R³ with unit equilateral triangles.
 | `accordions.py` | Shapes made by nearly shut hinges: stacks of triangles, Z folds, and the corners they leave |
 | `render.py` | Renders a stored embedding, coloured by ring (also needs `pyvista`) |
 | `export_web.py` | Writes an embedding and its Poincaré-disk layout for the interactive pages. Run it without arguments after adding a larger `data/vertex_r<N>.npy`: the racing page then shows that one |
+| `growth.py` | Records every accepted state of one growth run and exports a crossing-checked selection for `../examples/growth.html` |
 | `data/` | Certified coordinates for rings 5, 6 and 7, integer FCC maps for rings 1–4 |
 
     pip install -r requirements.txt

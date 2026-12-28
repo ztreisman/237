@@ -1,4 +1,5 @@
-// WebGL2 renderer for the {3,7} surface in SURFACE (ring6_data.js or largest_data.js). Used by ring6_viewer.html and boundary_racing.html.
+// WebGL2 renderer for the {3,7} surface in SURFACE (ring6_data.js, largest_data.js, or a moving one). Used by ring6_viewer.html,
+// boundary_racing.html and growth.html.
 // Triangles are depth tested, so sheets hide each other correctly and never appear to intersect.
 class SurfaceView {
   constructor(canvas, colors) {
@@ -12,24 +13,14 @@ class SurfaceView {
     this.edge = 0.75;
     this.shown = Array(SURFACE.rings + 1).fill(true);
     const {pos, faces, start} = SURFACE;
-    this.radius = 0; for (let v = 0; v < pos.length; v += 3) this.radius = Math.max(this.radius, Math.hypot(pos[v], pos[v + 1], pos[v + 2]));
-    this.dist = 4.3 * this.radius;            // from the camera to the centre
     const ringOf = v => { let k = 0; while (v >= start[k + 1]) k++; return k; };
     this.nf = faces.length / 3;
     this.faceRing = new Uint8Array(this.nf);
     this.cen = new Float32Array(this.nf * 3);
-    const buf = new Float32Array(this.nf * 3 * 9);   // position, normal, corner
-    for (let f = 0; f < this.nf; f++) {
-      const c = [0, 1, 2].map(i => faces[3 * f + i]), p = c.map(v => pos.slice(3 * v, 3 * v + 3));
-      this.faceRing[f] = Math.max(...c.map(ringOf));
-      const u = p[1].map((x, i) => x - p[0][i]), w = p[2].map((x, i) => x - p[0][i]);
-      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-      const l = Math.hypot(...n);
-      for (let i = 0; i < 3; i++) {
-        buf.set([...p[i], ...n.map(x => x / l), +(i === 0), +(i === 1), +(i === 2)], (3 * f + i) * 9);
-        this.cen[3 * f + i] = (p[0][i] + p[1][i] + p[2][i]) / 3;
-      }
-    }
+    for (let f = 0; f < this.nf; f++) this.faceRing[f] = Math.max(...[0, 1, 2].map(i => ringOf(faces[3 * f + i])));
+    this.buf = new Float32Array(this.nf * 3 * 9);    // position, normal, corner
+    for (let i = 0; i < this.nf * 3; i++) this.buf[9 * i + 6 + i % 3] = 1;
+    this.shape(pos);
     const common = `#version 300 es
       precision highp float;
       uniform mat3 rot; uniform vec2 scale; uniform float dist;
@@ -68,7 +59,7 @@ class SurfaceView {
         vec3 c = glow > .5 ? col.rgb : mix(col.rgb, vec3(1), .45 * (1. - smoothstep(0., .6, r)));
         a *= col.a; if (a < .003) discard; o = vec4(c * a, a); }`);
     this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+    this.posBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf); gl.bufferData(gl.ARRAY_BUFFER, this.buf, gl.DYNAMIC_DRAW);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, 12 * i); }
     this.colBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.colBuf);
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 0);
@@ -80,6 +71,27 @@ class SurfaceView {
     this.setColors(colors);
     this.setShown(this.shown);
     this.controls();
+  }
+  shape(pos, nf = this.nf) {    // fill the vertex buffer and the view distance from coordinates; only the first nf triangles are used
+    const {faces} = SURFACE, b = this.buf; let far = 0;
+    for (let f = 0; f < nf; f++) {
+      const i = 3 * faces[3 * f], j = 3 * faces[3 * f + 1], k = 3 * faces[3 * f + 2];
+      const ux = pos[j] - pos[i], uy = pos[j + 1] - pos[i + 1], uz = pos[j + 2] - pos[i + 2];
+      const wx = pos[k] - pos[i], wy = pos[k + 1] - pos[i + 1], wz = pos[k + 2] - pos[i + 2];
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) || 1;
+      for (let c = 0; c < 3; c++) {
+        const v = c === 0 ? i : c === 1 ? j : k, o = (3 * f + c) * 9;
+        b[o] = pos[v]; b[o + 1] = pos[v + 1]; b[o + 2] = pos[v + 2]; b[o + 3] = nx / l; b[o + 4] = ny / l; b[o + 5] = nz / l;
+        this.cen[3 * f + c] = (pos[i + c] + pos[j + c] + pos[k + c]) / 3;
+        far = Math.max(far, pos[v] ** 2 + pos[v + 1] ** 2 + pos[v + 2] ** 2);
+      }
+    }
+    this.radius = Math.sqrt(far);
+    this.dist = 4.3 * this.radius;            // from the camera to the centre
+  }
+  move(pos, nf) {               // new coordinates for the same triangles
+    const gl = this.gl; this.shape(pos, nf);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.buf, 0, (nf ?? this.nf) * 27);
   }
   program(vs, fs) {
     const gl = this.gl, p = gl.createProgram();

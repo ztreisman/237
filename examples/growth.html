@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Growing {3,7}</title>
+<meta name="claude:search" content="Interactive 3D animation of a {3,7} surface growing ring by ring, seven equilateral triangles at every vertex. Start from seven triangles, drag a slider to relax the crumpled new ring to low energy, press a button to add the next ring, or animate the whole growth. Coloured by ring, with a curve of the stretch energy. A hyperbolic surface, crochet-like ruffled mesh, folding simulation.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15111d);--ink:light-dark(#1c1626,#f4eff9);--soft:light-dark(#5b5367,#b7aec4);--line:light-dark(#d9d3e0,#3d354a);--hot:light-dark(#c03a4d,#f0808e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+header{padding:16px 24px 0;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1;font-weight:700}
+p{margin:0;color:var(--soft);font-size:15px}
+#c{width:100%;height:100%;display:block}
+footer{padding:12px 24px 18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end}
+.f{flex:1 1 340px}
+.f div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-size:15px}
+.f span{color:var(--soft);font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;height:56px;overflow:visible}
+polyline{fill:none;stroke:var(--soft);stroke-width:2;stroke-linejoin:round}
+circle{fill:var(--hot)}
+input{display:block;width:100%;height:32px;margin:0;accent-color:var(--hot);cursor:pointer}
+.k{display:flex;flex-wrap:wrap;gap:6px}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+button.m{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#c:focus-visible{outline-offset:-4px}
+@media(max-width:600px){header{padding:12px 16px 0}footer{padding:8px 16px 12px;gap:8px}svg{height:40px}button{padding:0 11px}}
+</style>
+</head>
+<body>
+<header><h1>Growing {3,7}</h1><p id="count"></p></header>
+<canvas id="c" aria-label="3D model of the growing surface. Drag or use the arrow keys to rotate, scroll or press plus and minus to zoom."></canvas>
+<footer>
+  <div class="f">
+    <div><label for="t" id="name"></label><span id="read" title="Sum of ½(length − 1)² over all edges, and the edge furthest from length 1"></span></div>
+    <svg id="plot" aria-hidden="true"><polyline/><circle r="5"/></svg>
+    <input type="range" id="t" min="0" max="1000" value="0">
+  </div>
+  <div class="k"><button id="add" class="m"></button><button id="play" class="m">Animate</button><button id="back">Back a ring</button><button id="again">Start over</button><button id="spin"></button></div>
+</footer>
+<script src="growth_data.js"></script>
+<script>
+// Decode the recorded states. SURFACE is what surface.js draws: all rings, with coordinates that change.
+const FRAMES = GROWTH.stages.map(({pos, unit, frames}) => {
+  const b = Uint8Array.from(atob(pos), c => c.charCodeAt(0)), q = new DataView(b.buffer), n = b.length / 2 / frames;
+  return Array.from({length: frames}, (_, f) => Float32Array.from({length: n}, (_, i) => q.getInt16(2 * (f * n + i), true) * unit));
+});
+const SURFACE = {rings: GROWTH.rings, start: GROWTH.start, faces: GROWTH.faces, pos: FRAMES[GROWTH.rings - 1][0].slice()};
+</script>
+<script src="surface.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), R = GROWTH.rings, {faces, start, pos} = SURFACE;
+const hex = ['#fff3b0', '#fff3b0', '#f9c74f', '#f3722c', '#d1495b', '#7b4fa3', '#2f6db5', '#2a9d8f', '#a7d676'];
+const colors = Array.from({length: R + 1}, (_, k) => [1, 3, 5].map(i => parseInt(hex[Math.min(k, 8)].slice(i, i + 2), 16) / 255));
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let view;
+try { view = new SurfaceView($('c'), colors); }
+catch (e) { $('count').textContent = 'The model could not be drawn: ' + e.message; throw e; }
+
+// Edges of each disk, once each, and the number of its triangles
+const nf = [0], edges = [[]];
+for (let k = 1; k <= R; k++) {
+  let n = 0; while (n < view.nf && view.faceRing[n] <= k) n++;
+  const seen = new Set(), e = [];
+  for (let f = 0; f < n; f++) for (let i = 0; i < 3; i++) {
+    const a = faces[3 * f + i], b = faces[3 * f + (i + 1) % 3], id = Math.min(a, b) * start[R + 1] + Math.max(a, b);
+    if (!seen.has(id)) { seen.add(id); e.push(3 * a, 3 * b); }
+  }
+  nf.push(n); edges.push(e);
+}
+function stretch(p, k) {        // [energy, worst error] of the edge springs
+  const e = edges[k]; let sum = 0, worst = 0;
+  for (let i = 0; i < e.length; i += 2) {
+    const a = e[i], b = e[i + 1], d = Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]) - 1;
+    sum += d * d / 2; worst = Math.max(worst, Math.abs(d));
+  }
+  return [sum, worst];
+}
+const curve = FRAMES.map((s, i) => s.map(p => stretch(p, i + 1)[0]));
+// Height in the plot, logarithmic: 0 (top) is this ring's highest energy, 1 (bottom) is 0.001 or less
+const LOW = 1e-3, high = curve.map(c => Math.max(...c)), level = e => 1 - Math.log(Math.max(e, LOW) / LOW) / Math.log(high[ring - 1] / LOW);
+
+let ring = 1, t = 0, playing = false, begun = false, hold = 0, spinning = !calm, dirty = true, last = 0;
+const home = () => { view.rot = [1, 0, 0, 0, 1, 0, 0, 0, 1]; view.turn(.3, -.85); view.zoom = 1; };
+view.changed = () => dirty = true;
+view.touched = () => spin(false);
+function setRing(k, at) {
+  ring = k; t = at;
+  view.setShown(Array.from({length: R + 1}, (_, i) => i <= k));
+  $('count').textContent = `${k} ${k > 1 ? 'rings' : 'ring'}, ${nf[k].toLocaleString()} triangles`;
+  $('name').textContent = k > 1 ? `Relax ring ${k}` : 'Relax the first 7 triangles';
+  draw(); plot();
+}
+function plot() {
+  const w = $('plot').clientWidth - 16, h = $('plot').clientHeight, c = curve[ring - 1];
+  document.querySelector('polyline').setAttribute('points', c.map((e, i) => `${8 + w * i / (c.length - 1)},${5 + (h - 10) * level(e)}`).join(' '));
+  mark();
+}
+let energy = 0;
+function mark() {
+  const c = document.querySelector('circle'), h = $('plot').clientHeight;
+  c.setAttribute('cx', 8 + ($('plot').clientWidth - 16) * t); c.setAttribute('cy', 5 + (h - 10) * level(energy));
+}
+function draw() {               // the state at slider position t: between two recorded states, straight from one to the next
+  const s = FRAMES[ring - 1], x = t * (s.length - 1), i = Math.min(Math.floor(x), s.length - 2), a = s[i], b = s[i + 1], u = x - i;
+  for (let v = 0; v < a.length; v++) pos[v] = a[v] + u * (b[v] - a[v]);
+  view.move(pos, nf[ring]);
+  let worst; [energy, worst] = stretch(pos, ring);
+  $('read').textContent = t === 1 ? 'Energy 0, every edge has length 1' : `Energy ${energy < .01 ? 'below 0.01' : energy.toFixed(energy < 10 ? 2 : 0)}, worst edge off by ${(worst * 100).toFixed(worst < .1 ? 1 : 0)}%`;
+  $('t').value = Math.round(t * 1000);
+  $('t').setAttribute('aria-valuetext', $('read').textContent);
+  $('add').textContent = ring < R ? `Add ring ${ring + 1}` : 'Last ring';
+  $('add').disabled = ring === R || t < 1;
+  $('add').title = ring < R && t < 1 ? 'Move the slider to the end first' : '';
+  $('back').disabled = ring === 1;
+  mark(); dirty = true;
+}
+function play(on) { playing = on; $('play').textContent = on ? 'Pause' : begun ? 'Resume' : 'Animate'; }
+function spin(on) { spinning = on; $('spin').textContent = on ? 'Stop turning' : 'Turn'; }
+const stop = () => { begun = false; play(false); };
+$('t').oninput = e => { stop(); t = e.target.value / 1000; draw(); };
+$('add').onclick = () => { stop(); setRing(ring + 1, 0); };
+$('back').onclick = () => { stop(); setRing(ring - 1, 1); };
+$('again').onclick = () => { stop(); home(); setRing(1, 0); };
+$('play').onclick = () => {     // always the whole growth; pausing keeps the place
+  if (!playing && !begun) { begun = true; hold = 500; setRing(1, 0); }
+  play(!playing);
+};
+$('spin').onclick = () => spin(!spinning);
+const ro = new ResizeObserver(() => { dirty = true; plot(); }); ro.observe($('c')); ro.observe($('plot'));
+function frame(now) {
+  const dt = Math.min(now - last, 50); last = now;
+  if (playing) {
+    if (hold > 0) hold -= dt;
+    else if (t < 1) { t = Math.min(1, t + dt / (1500 + 1100 * ring)); draw(); if (t === 1) hold = 700; }
+    else if (ring < R) { setRing(ring + 1, 0); hold = 350; }
+    else stop();
+  }
+  if (spinning) view.turn(dt * .00025, 0);
+  if (dirty) { dirty = false; view.draw(); }
+  requestAnimationFrame(frame);
+}
+home(); spin(spinning); play(false); setRing(1, 0); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

@@ -84,9 +84,9 @@ class Solver:
             for m in range(2): np.minimum.at(b, E[i, m], d); np.minimum.at(b, E[j, m], d)
         return .45 * b
 
-    def minimize(self, X, t_end, reg=1e-4, tol=1e-3, window=25, max_it=5000, exact=1e-6, save=None):
+    def minimize(self, X, t_end, reg=1e-4, tol=1e-3, window=25, max_it=5000, exact=1e-6, save=None, trace=None):
         """projected Newton; stops when edges are exact or the energy drops < tol (relative) per window.
-        save: file that gets the current state every five minutes, with a progress line"""
+        save: file that gets the current state every five minutes, with a progress line. trace: called with every accepted state"""
         X = np.asfortranarray(X); E, n = self.D.E, self.D.n; e0 = self.energy(X); hist = [e0]; lam = 1e-4; saved = time.time()
         for it in range(max_it):
             if time.time() > t_end: return X, it, "time"
@@ -118,6 +118,7 @@ class Solver:
                 a /= 2
             else: return X, it, "stall"
             X, e0 = Y, e1; hist.append(e0)
+            if trace: trace(X)
             if len(hist) > window and hist[-window - 1] - e0 < tol * e0: return X, it, "converged"
         return X, max_it, "maxit"
 
@@ -179,9 +180,9 @@ def attach_ring(P, D0, D1, rng, tries=2000):
 SCHEDULE = tuple((d, .01 / d ** 4) for d in (.2, .1, .05, .02, .01))
 
 
-def relax(P, D, t_end, schedule=SCHEDULE, verbose=False, save=None):
+def relax(P, D, t_end, schedule=SCHEDULE, verbose=False, save=None, trace=None):
     for dh, kappa in schedule:
-        P, it, why = Solver(D, dh, kappa).minimize(P, t_end, save=save)
+        P, it, why = Solver(D, dh, kappa).minimize(P, t_end, save=save, trace=trace)
         if verbose: print("   dhat", dh, "it", it, why, check(P, D.E, D.F, .05), flush=True)
         if why in ("exact", "time"): break
     return P

@@ -11,6 +11,8 @@ Decides how many rings of {3,7} embed in R³ with unit equilateral triangles.
 | `fcc_search.py` | SAT search for injective maps into the FCC lattice, which are exact embeddings |
 | `gen_lean.py` | Exports the ring-4 FCC map to `../lean/Hyp237/FCCData.lean` |
 | `lattice_separation.py` | First-order test of whether sheets wrapped on the periodic lattice surface can separate |
+| `pair_distances.py` | Histograms of vertex distances, split by distance along the surface, against a random baseline |
+| `creases.py` | Tests whether nearly shut folds continue into long creases, against shuffled folds |
 | `render.py` | Renders a stored embedding, coloured by ring (also needs `pyvista`) |
 | `export_web.py` | Writes an embedding and its Poincaré-disk layout for the interactive pages. Run it without arguments after adding a larger `data/vertex_r<N>.npy`: the racing page then shows that one |
 | `data/` | Certified coordinates for rings 5, 6 and 7, integer FCC maps for rings 1–4 |
@@ -28,3 +30,16 @@ gaps are 0.1 and 0.05. `data/vertex_r7.npy` came from an earlier run of the same
 was fixed: `ipctk` got reference positions with very long edges, which switched off almost all edge-edge
 repulsion (see `rest_positions` in `barrier.py`). It is still a valid, certified embedding, but its small gap and the
 low success rate at that time (1 of 7 seeds) say nothing about the geometry.
+
+## Pair distances at ring 7
+
+![vertex distances and hinge angles](../examples/ring7_distances.png)
+
+Averages over 8 ring-7 embeddings. The baseline keeps each vertex at its distance from the centre and gives it a random
+direction. Besides the edges, the peaks are contact (below 0.2), 1.04 (a vertex beside a neighbour of the other one),
+√3 (flat hinges) and 2 (straight pairs of edges). Sheets further apart along the surface have no peak above 0.2, and nothing stands
+out at √2 or φ. The short-distance peak starts where the solver's repulsion ends, so its position is not geometric.
+
+Shut folds do not form long creases. With "shut" meaning a hinge under 20°, a shut fold continues through a vertex to
+another shut fold 24 times per embedding, against 40 when the shut folds are shuffled among edges of the same type. The longest
+crease in any of the 8 embeddings has 3 folds.

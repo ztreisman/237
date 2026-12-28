@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{3,7} boundary cycles</title>
-<meta name="claude:search" content="Animated race around the boundary cycles of six rings of the {3,7} triangle tiling. Groups of coloured racers sweep every ring at once on a folded 3D surface that never crosses itself, with the same race shown in a Poincaré disk and a lap leaderboard. Drag to rotate, scroll to zoom, change speed, rings and surface opacity. Dark hyperbolic geometry visualization.">
+<meta name="claude:search" content="Animated race around the boundary cycles of the most rings of the {3,7} triangle tiling embedded so far. Groups of coloured racers sweep every ring at once on a folded 3D surface that never crosses itself, with the same race shown in a Poincaré disk and a lap leaderboard. Drag to rotate, scroll to zoom, change speed, rings and surface opacity. Dark hyperbolic geometry visualization.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
@@ -50,22 +50,27 @@ button[aria-pressed=true]{background:rgba(255,255,255,.22);border-color:rgba(255
 <div id="panel">
   <div class="b"><button id="pause">Pause</button><button id="trails" aria-pressed="true">Trails</button><button id="view">Reset view</button></div>
   <div class="b" id="rings" role="group" aria-label="Rings that are raced">Race rings</div>
-  <label class="s">Surface to ring<output></output><input type="range" id="surf" min="0" max="6" value="6"></label>
-  <label class="s">Opacity<output></output><input type="range" id="alpha" min="10" max="100" value="50"></label>
+  <label class="s">Surface to ring<output></output><input type="range" id="surf" min="0" max="99" value="99"></label>
+  <label class="s">Opacity<output></output><input type="range" id="alpha" min="10" max="100" value="40"></label>
   <label class="s">Groups<output></output><input type="range" id="groups" min="1" max="12" value="5"></label>
   <label class="s">Speed<output></output><input type="range" id="speed" min="-10" max="10" value="0"></label>
   <label class="s">Finish line<output></output><input type="range" id="finish" min="0" max="100" value="18"></label>
   <label class="s">Speed σ<output></output><input type="range" id="sigma" min="0" max="100" value="15"></label>
   <label class="s" title="Racers go faster where the outer ring is far from the centre">Awareness<output></output><input type="range" id="aware" min="0" max="100" value="0"></label>
 </div>
-<script src="ring6_data.js"></script>
+<script src="largest_data.js"></script>
 <script src="surface.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), R = SURFACE.rings, RINGS = Array.from({length: R}, (_, i) => i + 1);
 const {pos, disk, start} = SURFACE, frac = x => x - Math.floor(x);
 // Viridis by ring, darkened so that the racers stand out against the surface
-const VIR = [[150, 50, 170], [150, 50, 170], [92, 100, 200], [42, 120, 142], [34, 168, 132], [122, 209, 81], [220, 208, 50]];
+const STOPS = [[150, 50, 170], [92, 100, 200], [42, 120, 142], [34, 168, 132], [122, 209, 81], [220, 208, 50]];
+const VIR = [STOPS[0], ...RINGS.map(r => {   // spread over however many rings there are
+  const x = R > 1 ? (r - 1) / (R - 1) * (STOPS.length - 1) : 0, i = Math.min(Math.floor(x), STOPS.length - 2);
+  return STOPS[i].map((c, d) => c + (x - i) * (STOPS[i + 1][d] - c));
+})];
+const fade = (a, r) => a[Math.min(r, a.length - 1)];
 const colors = VIR.map(c => c.map(x => (x * .62 + 14) / 255));
 let view;
 try { view = new SurfaceView($('c'), colors); } catch (e) { $('sizes').textContent = 'The surface could not be drawn: ' + e.message; throw e; }
@@ -133,11 +138,11 @@ function tiling() {                 // the tiling itself is drawn once and reuse
   g.beginPath(); g.arc(c, c, q, 0, 7); g.fillStyle = '#06061a'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = s / 250; g.stroke();
   const seen = new Set(), F = SURFACE.faces;
   for (let f = 0; f < F.length; f += 3) for (let i = 0; i < 3; i++) {
-    const a = F[f + i], b = F[f + (i + 1) % 3], key = Math.min(a, b) * 4096 + Math.max(a, b);
+    const a = F[f + i], b = F[f + (i + 1) % 3], key = Math.min(a, b) * 65536 + Math.max(a, b);
     if (seen.has(key)) continue; seen.add(key);
     let r = 0; while (Math.max(a, b) >= start[r + 1]) r++;
     g.beginPath(); geodesic(g, disk.slice(2 * a, 2 * a + 2), disk.slice(2 * b, 2 * b + 2), c, q);
-    g.strokeStyle = `rgba(${VIR[r].map(x => Math.round(x * .7 + 76))},${[.8, .8, .75, .65, .5, .4, .35][r]})`; g.lineWidth = s / 250 * [1, 1, .9, .7, .5, .35, .25][r]; g.stroke();
+    g.strokeStyle = `rgba(${VIR[r].map(x => Math.round(x * .7 + 76))},${fade([.8, .8, .75, .65, .5, .4, .35, .3], r)})`; g.lineWidth = s / 250 * fade([1, 1, .9, .7, .5, .35, .25, .18], r); g.stroke();
   }
 }
 function geodesic(g, a, b, c, q) {  // circular arc through a and b, perpendicular to the unit circle
@@ -155,22 +160,25 @@ function drawDisk() {
   px.strokeStyle = '#fff'; px.lineWidth = s / 160; px.beginPath();
   active.forEach((r, i) => px[i ? 'lineTo' : 'moveTo'](...put(at(r, finish * size(r), disk, 2)))); px.stroke();
   for (const u of racers) for (const r of active) {
-    px.beginPath(); px.arc(...put(at(r, u.t * size(r), disk, 2)), s / 250 * [0, 4.5, 4, 3.4, 2.8, 2.3, 2][r], 0, 7);
+    px.beginPath(); px.arc(...put(at(r, u.t * size(r), disk, 2)), s / 250 * fade([0, 4.5, 4, 3.4, 2.8, 2.3, 2, 1.7], r), 0, 7);
     px.fillStyle = `rgb(${u.rgb.map(x => Math.round(x * 255))})`; px.fill();
   }
 }
 function draw() {
   const soft = [], solid = [];
   for (const q of racers) for (const r of active) {
-    const n = size(r), e = q.t * n, w = .3 + .05 * (6 - r);
+    const n = size(r), e = q.t * n, w = Math.max(.2, .26 + .03 * (6 - r));
     if (trails) for (let len = Math.min(5, n * .08), j = 30; j; j--)
       soft.push(...at(r, e - len * j / 30, pos, 3), w * (1.1 - j / 40), ...q.rgb, .55 * (1 - j / 31));
     const p = at(r, e, pos, 3);
     soft.push(...p, w * 3.2, ...q.rgb, .6); solid.push(...p, w, ...q.rgb, 1);
   }
-  view.draw({layers: [{dots: soft, glow: true}, {dots: solid}], hidden: .3, fog: .5, back: [10 / 255, 10 / 255, 26 / 255]});
+  view.draw({layers: [{dots: soft, glow: true}, {dots: solid}], hidden: .08, fog: .5, back: [10 / 255, 10 / 255, 26 / 255]});
   const top = active.at(-1); $('flag').hidden = !top;
-  if (top) { const [x, y] = view.screen(at(top, finish * size(top), pos, 3)); $('flag').style.transform = `translate(${x}px,${y}px)`; }
+  if (top) {
+    const p = at(top, finish * size(top), pos, 3), [x, y] = view.screen(p);
+    $('flag').style.transform = `translate(${x}px,${y}px)`; $('flag').style.opacity = Math.max(.15, (1 - view.alpha) ** view.covers(p));
+  }
   drawDisk();
 }
 
@@ -183,6 +191,7 @@ $('rings').onclick = e => {
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
 $('trails').onclick = () => { trails = !trails; $('trails').setAttribute('aria-pressed', trails); };
 $('view').onclick = home; $('resetlaps').onclick = line;
+$('surf').max = $('surf').value = R;
 const sliders = {
   surf: v => { view.setShown(Array.from({length: R + 1}, (_, k) => k <= v)); return v || 'none'; },
   alpha: v => { view.alpha = v / 100; return v + '%'; },

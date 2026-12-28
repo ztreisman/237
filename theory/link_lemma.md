@@ -1,7 +1,7 @@
 # The Link Lemma: transverse fold coupling at constant negative curvature
 # {3,7} project — 2026-06-05
 
-> **Correction, 2026-12-27.** Six rings do embed (see `experiments/README.md`). The identities
+> **Correction, 2026-12-27.** Seven rings do embed (see `experiments/README.md`). The identities
 > here stand; remarks that the embedding fails at ring 6 do not.
 
 ## Setup

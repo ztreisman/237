@@ -71,3 +71,6 @@ theory/new_journal_entry*.txt
 # examples/ and analysis/ — don't track copies generated in python/
 python/poincare_37.svg
 python/poincare_coords.npy
+
+# solver runs
+experiments/runs/

@@ -1,4 +1,4 @@
-// WebGL2 renderer for the {3,7} surface in SURFACE (ring6_data.js). Used by ring6_viewer.html and boundary_racing.html.
+// WebGL2 renderer for the {3,7} surface in SURFACE (ring6_data.js or largest_data.js). Used by ring6_viewer.html and boundary_racing.html.
 // Triangles are depth tested, so sheets hide each other correctly and never appear to intersect.
 class SurfaceView {
   constructor(canvas, colors) {
@@ -12,6 +12,8 @@ class SurfaceView {
     this.edge = 0.75;
     this.shown = Array(SURFACE.rings + 1).fill(true);
     const {pos, faces, start} = SURFACE;
+    this.radius = 0; for (let v = 0; v < pos.length; v += 3) this.radius = Math.max(this.radius, Math.hypot(pos[v], pos[v + 1], pos[v + 2]));
+    this.dist = 4.3 * this.radius;            // from the camera to the centre
     const ringOf = v => { let k = 0; while (v >= start[k + 1]) k++; return k; };
     this.nf = faces.length / 3;
     this.faceRing = new Uint8Array(this.nf);
@@ -32,7 +34,7 @@ class SurfaceView {
       precision highp float;
       uniform mat3 rot; uniform vec2 scale; uniform float dist;
       vec4 project(vec3 v) {            // v in view space, camera on +z at distance dist
-        float w = dist - v.z, n = dist - 8., f = dist + 8.;
+        float w = dist - v.z, n = dist * .7, f = dist * 1.3;
         return vec4(v.xy * scale * dist, (w * (f + n) - 2. * f * n) / (f - n), w);
       }`;
     this.tri = this.program(common + `
@@ -51,7 +53,7 @@ class SurfaceView {
         float d = .64 + .4 * max(0., dot(n, normalize(vec3(-.4, .7, .8)))) + .12 * max(0., dot(n, normalize(vec3(.8, -.3, .3))));
         vec3 w = vb / fwidth(vb); float e = min(w.x, min(w.y, w.z));
         vec3 c = mix(col * d, col * .16, edge * (1. - smoothstep(.4, 1.4, e)));
-        c = mix(c, back, fog * clamp((5. - vp.z) / 10., 0., 1.));   // farther sheets fade
+        c = mix(c, back, fog * clamp((.2 * dist - vp.z) / (.4 * dist), 0., 1.));   // farther sheets fade
         o = vec4(c * alpha, alpha);
       }`);
     this.dot = this.program(common + `
@@ -105,7 +107,7 @@ class SurfaceView {
     this.upload();
   }
   upload() {
-    const gl = this.gl, a = new Uint16Array(this.list.length * 3);
+    const gl = this.gl, a = new Uint32Array(this.list.length * 3);
     this.list.forEach((f, i) => { a[3 * i] = 3 * f; a[3 * i + 1] = 3 * f + 1; a[3 * i + 2] = 3 * f + 2; });
     gl.bindVertexArray(this.vao); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); gl.bindVertexArray(null);
   }
@@ -142,41 +144,74 @@ class SurfaceView {
     });
   }
   screen(p) {                   // model point -> [x, y] in CSS pixels, within the canvas
-    const r = this.rot, v = [0, 3, 6].map(i => r[i] * p[0] + r[i + 1] * p[1] + r[i + 2] * p[2]), k = this.px * 26 / (26 - v[2]);
+    const r = this.rot, v = [0, 3, 6].map(i => r[i] * p[0] + r[i + 1] * p[1] + r[i + 2] * p[2]), k = this.px * this.dist / (this.dist - v[2]);
     return [this.canvas.clientWidth / 2 + v[0] * k, this.canvas.clientHeight / 2 - v[1] * k];
   }
-  // layers: [{dots, glow}]; dots is a flat array of x, y, z, size, r, g, b, a; glow draws soft discs. hidden: opacity of dots behind a sheet.
+  covers(p) {                   // how many visible triangles lie between the viewer and a model point
+    const r = this.rot, {pos, faces} = SURFACE;
+    const see = (a, i) => { const [x, y, z] = [0, 3, 6].map(k => r[k] * a[i] + r[k + 1] * a[i + 1] + r[k + 2] * a[i + 2]); return [x / (this.dist - z), y / (this.dist - z), z]; };
+    const all = []; for (let v = 0; v < pos.length; v += 3) all.push(see(pos, v));
+    const [x, y, z] = see(p, 0); let n = 0;
+    for (const f of this.list) {
+      const [a, b, c] = [0, 1, 2].map(i => all[faces[3 * f + i]]);
+      const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+      const s = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d, t = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d;
+      if (s >= 0 && t >= 0 && s + t <= 1 && a[2] + s * (b[2] - a[2]) + t * (c[2] - a[2]) > z + .1) n++;
+    }
+    return n;
+  }
+  // layers: [{dots, glow}]; dots is a flat array of x, y, z, size, r, g, b, a; glow draws soft discs. hidden: opacity of dots behind an opaque sheet.
   draw({fit = .92, back = [0, 0, 0], fog = 0, layers = [], hidden = .3} = {}) {
     const gl = this.gl, c = this.canvas, dpr = Math.min(devicePixelRatio || 1, 2), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-    const dist = 26, px = Math.min(W, H) / 2 * fit / 5.95 * this.zoom;   // pixels per unit length at the centre
+    const dist = this.dist, px = Math.min(W, H) / 2 * fit / this.radius * this.zoom;   // pixels per unit length at the centre
     gl.viewport(0, 0, W, H); this.px = px / dpr;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const set = ({p, u}) => { gl.useProgram(p); gl.uniformMatrix3fv(u.rot, true, this.rot);
       gl.uniform2f(u.scale, 2 * px / W, 2 * px / H); gl.uniform1f(u.dist, dist); return u; };
-    if (this.list.length && this.alpha > 0) {
-      const r = this.rot;
-      if (this.alpha < 1) {     // see-through sheets are drawn far to near
-        const z = new Float32Array(this.nf), q = this.cen;
-        for (const f of this.list) z[f] = r[6] * q[3 * f] + r[7] * q[3 * f + 1] + r[8] * q[3 * f + 2];
-        this.list.sort((a, b) => z[a] - z[b]); this.upload();
-      }
+    const r = this.rot, depth = (a, i) => r[6] * a[i] + r[7] * a[i + 1] + r[8] * a[i + 2];
+    const triangles = (first, count) => {
+      if (!count) return;
       const u = set(this.tri);
       gl.uniform1f(u.cut, this.cut); gl.uniform1f(u.alpha, this.alpha); gl.uniform1f(u.edge, this.edge);
       gl.uniform1f(u.fog, fog); gl.uniform3fv(u.back, back);
-      gl.depthMask(this.alpha === 1); gl.bindVertexArray(this.vao);
-      gl.drawElements(gl.TRIANGLES, this.list.length * 3, gl.UNSIGNED_SHORT, 0); gl.depthMask(true);
-    }
-    for (const {dots, glow} of layers) {
-      if (!dots.length) continue;
+      gl.bindVertexArray(this.vao); gl.drawElements(gl.TRIANGLES, count * 3, gl.UNSIGNED_INT, first * 12);
+    };
+    const points = (glow, first, count) => {
+      if (!count) return;
       const u = set(this.dot); gl.uniform1f(u.px, px); gl.uniform1f(u.glow, glow ? 1 : 0); gl.uniform1f(u.lift, .12);
-      gl.bindVertexArray(this.dotVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.dotBuf); gl.depthMask(false);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dots), gl.DYNAMIC_DRAW); gl.depthFunc(gl.LEQUAL);
-      gl.drawArrays(gl.POINTS, 0, dots.length / 8);
-      if (hidden > 0) {         // the same dots again, fainter, where a sheet covers them
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dots.map((x, i) => i % 8 === 7 ? x * hidden : x)), gl.DYNAMIC_DRAW);
-        gl.depthFunc(gl.GREATER); gl.drawArrays(gl.POINTS, 0, dots.length / 8);
+      gl.bindVertexArray(this.dotVao); gl.drawArrays(gl.POINTS, first, count);
+    };
+    const fill = a => { gl.bindBuffer(gl.ARRAY_BUFFER, this.dotBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); };
+    if (this.alpha < 1) {
+      // See-through: go from far to near in thin slabs, sheets then dots, so each sheet dims whatever is behind it.
+      const slabs = 60, slab = z => Math.max(0, Math.min(slabs - 1, Math.floor((z / this.radius + 1) / 2 * slabs)));
+      const z = new Float32Array(this.nf), nt = Array(slabs).fill(0);
+      for (const f of this.list) nt[slab(z[f] = depth(this.cen, 3 * f))]++;
+      this.list.sort((a, b) => z[a] - z[b]); this.upload();
+      const bins = layers.map(() => Array.from({length: slabs}, () => []));
+      layers.forEach(({dots}, l) => { for (let i = 0; i < dots.length; i += 8) bins[l][slab(depth(dots, i) + .3)].push(i); });   // .3: ahead of its own triangles
+      const all = [], runs = [];
+      for (let k = 0; k < slabs; k++) layers.forEach(({dots, glow}, l) => {
+        runs.push([k, glow, all.length / 8, bins[l][k].length]);
+        for (const i of bins[l][k]) for (let d = 0; d < 8; d++) all.push(dots[i + d]);
+      });
+      fill(all); gl.disable(gl.DEPTH_TEST);
+      let first = 0, pending = 0;
+      for (const [k, glow, start, count] of runs) {
+        if (nt[k]) { pending += nt[k]; nt[k] = 0; }
+        if (count) { triangles(first, pending); first += pending; pending = 0; points(glow, start, count); }
+      }
+      triangles(first, pending);
+    } else {
+      triangles(0, this.list.length);
+      gl.depthMask(false);
+      for (const {dots, glow} of layers) {
+        fill(dots); gl.depthFunc(gl.LEQUAL); points(glow, 0, dots.length / 8);
+        if (hidden > 0) {       // the same dots again, much fainter, where a sheet covers them
+          fill(dots.map((x, i) => i % 8 === 7 ? x * hidden : x)); gl.depthFunc(gl.GREATER); points(glow, 0, dots.length / 8);
+        }
       }
       gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     }

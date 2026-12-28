@@ -1,6 +1,7 @@
 """Write a stored embedding, with Poincare-disk coordinates, as a script the pages in ../examples load:
+python export_web.py                        # the most rings in data/, for boundary_racing.html
 python export_web.py 6 data/vertex_r6.npy ../examples/ring6_data.js"""
-import json, sys
+import glob, json, re, sys
 import numpy as np
 from tiling import Disk
 
@@ -37,7 +38,10 @@ def poincare(D):
 
 
 if __name__ == "__main__":
-    r, src, out = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+    if len(sys.argv) > 1: r, src, out = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+    else:
+        r, src = max((int(re.search(r"_r(\d+)", f)[1]), f) for f in glob.glob("data/vertex_r*[0-9].npy"))
+        out = "../examples/largest_data.js"
     D, P = Disk(r), np.load(src)
     P = P - P[0]
     ring = np.array(D.ring)

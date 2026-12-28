@@ -1,7 +1,7 @@
 # The Capacity Lemma: what is proven, what is conditional, what remains
 # {3,7} project — 2026-06-05
 
-> **Correction, 2026-12-27.** Six rings embed (`experiments/data/vertex_r6.npy`, certified by
+> **Correction, 2026-12-27.** Seven rings embed (`experiments/data/vertex_r7.npy`, certified by
 > `experiments/certify.py`), so every statement below that the threshold is 6, or that
 > r(2,3) = 5, is false, including the calibration of Lemma 5. The "empirical confirmation"
 > of the tetrahedral wall is an artifact: the relaxer in `python/build_library.py` repels

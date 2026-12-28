@@ -13,6 +13,7 @@ Decides how many rings of {3,7} embed in R³ with unit equilateral triangles.
 | `lattice_separation.py` | First-order test of whether sheets wrapped on the periodic lattice surface can separate |
 | `pair_distances.py` | Histograms of vertex distances, split by distance along the surface, against a random baseline |
 | `creases.py` | Tests whether nearly shut folds continue into long creases, against shuffled folds |
+| `accordions.py` | Shapes made by nearly shut hinges: stacks of triangles, Z folds, and the corners they leave |
 | `render.py` | Renders a stored embedding, coloured by ring (also needs `pyvista`) |
 | `export_web.py` | Writes an embedding and its Poincaré-disk layout for the interactive pages. Run it without arguments after adding a larger `data/vertex_r<N>.npy`: the racing page then shows that one |
 | `data/` | Certified coordinates for rings 5, 6 and 7, integer FCC maps for rings 1–4 |
@@ -43,3 +44,14 @@ out at √2 or φ. The short-distance peak starts where the solver's repulsion e
 Shut folds do not form long creases. With "shut" meaning a hinge under 20°, a shut fold continues through a vertex to
 another shut fold 24 times per embedding, against 40 when the shut folds are shuffled among edges of the same type. The longest
 crease in any of the 8 embeddings has 3 folds.
+
+## Shapes made by shut folds at ring 7
+
+![corners and stacks from real embeddings](../examples/ring7_accordions.png)
+
+- Stacks stay small: per embedding about 384 of two layers, 47 of three and 3 of four or more; the largest seen has 6.
+- Every accordion is a Z. A roll, with both neighbours of a triangle folded onto its same side, makes them cross when both
+  hinge angles are under arccos(1/3) = 70.53° (proved in `../theory/link_lemma.md` and `../lean/Hyp237/NoRoll.lean`).
+- Closing shut folds removes triangles from a corner in pairs, so its 7 triangles become effectively 5 (31% of interior
+  vertices) or 3 (2%), never 4 or 6. A random non-crossing vertex gives 33% and 5%.
+- The five-sided corners are mostly dented or irregular, and the convex ones do not cluster into icosahedral patches.

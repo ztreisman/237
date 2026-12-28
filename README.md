@@ -80,7 +80,7 @@ A more useful result came out of the same investigation: a reliably reproducible
 | `theory/turning_definitions.md` | Intrinsic/extrinsic turning, the bridge inequality |
 | `theory/CLAUDE237_CONTEXT.md`, `CONTEXT_pleat_analysis.md` | Background context notes from exploratory sessions |
 | `experiments/` | **Current embedding results**: barrier solver, full collision checker, certificates, FCC search |
-| `lean/` | Lean 4 formalization: disks, ring recurrence, Gauss–Bonnet count, `Embeds`, and the ring-4 embedding |
+| `lean/` | Lean 4 formalization: disks, ring recurrence, Gauss–Bonnet count, `Embeds`, the ring-4 embedding, and the no-roll rule (two tight neighbouring folds form a Z) |
 | `embedding/probe_depth.py` | Resumable ring-depth certification probe, with an optional collision-repulsion mode for distinguishing graph realization from surface embedding |
 | `embedding/generate_unit_distance_library.py` | {p,q} disk factory with chord augmentation, used for the cold-start experiments |
 | `embedding/run_campaign.sh` | Unattended multi-stage calibration and measurement orchestration |

@@ -121,3 +121,31 @@ The comparison ladder so far (rad per vertex):
 - Open: (a) compute C_link^simple; (b) the demand-routing lemma: confinement
   in B(0,r) forces per-vertex unsigned demand approaching C_link^simple by
   ring 6 — this replaces Lemma 5's volume floor with an angle floor.
+
+## No tight rolls (proven, and formalized in Lean)
+
+**Theorem.** Let `vap`, `vab`, `vbq` be three consecutive unit triangles around a vertex of an embedded surface. If the hinges
+on `va` and `vb` are both below arccos(1/3) = 70.53°, then `p` and `q` lie strictly on opposite sides of the plane `vab`.
+In words: two tight neighbouring folds always form a Z, never a roll.
+
+**Proof.** Put `v` at the origin, so a, b, p, q are unit vectors with a·b = a·p = b·q = 1/2. Measured at the midpoint of
+`va`, the hinge angle has cosine 1 − (2/3)|b − p|², so it is below arccos(1/3) exactly when |b − p| < 1, that is b·p > 1/2.
+
+Suppose p and q are on the same side, and let n be the unit normal on that side. The conditions on p and q give
+
+    p = ((1−y)/2) a + y b + h n,    h > 0,  4h² = 3(1−y²),  1/3 < y < 1
+    q = z a + ((1−z)/2) b + k n,    k > 0,  4k² = 3(1−z²),  1/3 < z < 1
+
+Compare k·p and h·q, which have the same height hk above the plane. Then
+
+    k p + s a = h q + u b,    s = hz − k(1−y)/2,    u = ky − h(1−z)/2.
+
+If s, u > 0, this point, scaled towards v, lies in both `vap` and `vbq`, although they may only share v. Now s > 0 is
+equivalent to 4z²(1+y) > (1−y)(1−z²). Since y, z > 1/3, the left side is above 4·(1/9)·(4/3) = 16/27 and the right side is
+below (2/3)·(8/9) = 16/27. The case of u is the same with y and z exchanged.
+
+If p is in the plane, then h = 0 forces y = 1 and p = b, so `vap` and `vab` coincide, which is also a crossing. ∎
+
+The bound is sharp for equal hinges: at y = z = 1/3 the points p and q meet and v, a, b, p is a regular tetrahedron.
+
+Lean: `lean/Hyp237/NoRoll.lean`, theorems `NoCrossing.z_fold` and `NoCrossing.z_fold_of_angle`.

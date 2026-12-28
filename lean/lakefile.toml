@@ -1,0 +1,10 @@
+name = "Hyp237"
+defaultTargets = ["Hyp237"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "47177e51c0862bc2ea45016971ea358e27d0b295"
+
+[[lean_lib]]
+name = "Hyp237"

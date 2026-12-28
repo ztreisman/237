@@ -1,6 +1,13 @@
 # The Capacity Lemma: what is proven, what is conditional, what remains
 # {3,7} project — 2026-06-05
 
+> **Correction, 2026-12-27.** Six rings embed (`experiments/data/vertex_r6.npy`, certified by
+> `experiments/certify.py`), so every statement below that the threshold is 6, or that
+> r(2,3) = 5, is false, including the calibration of Lemma 5. The "empirical confirmation"
+> of the tetrahedral wall is an artifact: the relaxer in `python/build_library.py` repels
+> non-adjacent vertices closer than 1, which is exactly the wall s = 1. The proofs of
+> Theorems 1 and 2, Lemma 3 and Proposition 4 do not use that data and are unaffected.
+
 Throughout, P_r is the simplicial disk of rings 0..r of the {3,7} tiling,
 realized in R^d with rigid unit equilateral faces; N_r = ring sizes
 (7, 21, 56, 147, 385, 1008, ... with N_{r+1} = 3N_r − N_{r−1});

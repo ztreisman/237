@@ -1,5 +1,8 @@
 # Intrinsic and Extrinsic Turning of the Boundary Polygon ∂P_r
 
+> **Correction, 2026-12-27.** Six rings do embed (see `experiments/README.md`). The identities
+> here stand; remarks that the embedding fails at ring 6 do not.
+
 ## Setting
 
 P_r denotes the simplicial disk consisting of rings 0 through r of the {3,7}

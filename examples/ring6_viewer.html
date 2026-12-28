@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Six rings of {3,7}</title>
+<meta name="claude:search" content="Interactive 3D model of six rings of the {3,7} triangle tiling, seven unit equilateral triangles at each vertex, folded into space without crossing itself. Drag to rotate, scroll to zoom, peel off rings with a slider and slice into the surface. Coloured by ring from pale yellow to blue. A hyperbolic surface, polyhedron or mesh viewer.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15111d);--ink:light-dark(#1c1626,#f4eff9);--soft:light-dark(#5b5367,#b7aec4);--line:light-dark(#d9d3e0,#3d354a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+header{padding:16px 24px 0;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+h1{margin:0;font-size:clamp(22px,3vw,32px);line-height:1.1;font-weight:700}
+p{margin:0;color:var(--soft);font-size:15px}
+#c{width:100%;height:100%;display:block}
+#c:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+footer{padding:12px 24px 18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 32px;align-items:center}
+.f{flex:1 1 220px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;font-size:15px}
+.f output{text-align:end;color:var(--soft)}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:#d1495b;cursor:pointer}
+.k{display:flex;flex-wrap:wrap;gap:6px}
+button{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.k .r{background:var(--c);color:#1c1626;border-color:transparent;font-weight:700}
+.k .r.w{color:#fff}
+.k .r[aria-pressed=false]{background:none;color:var(--soft);border-color:var(--line);font-weight:400}
+@media(max-width:600px){header{padding:12px 16px 0}footer{padding:8px 16px 12px;gap:6px 16px}.f{flex-basis:130px}}
+</style>
+</head>
+<body>
+<header><h1>Six rings of {3,7}</h1><p id="count" aria-live="polite"></p></header>
+<canvas id="c" aria-label="3D model of the surface. Drag or use the arrow keys to rotate, scroll or press plus and minus to zoom."></canvas>
+<footer>
+  <label class="f" for="peel">Rings shown<output id="peelv"></output><input type="range" id="peel" min="1" max="6" value="6"></label>
+  <label class="f" for="slice">Slice from front<output id="slicev"></output><input type="range" id="slice" min="0" max="100" value="0"></label>
+  <div class="k" id="rings" role="group" aria-label="Show or hide each ring"></div>
+  <div class="k"><button id="edges">Hide edges</button><button id="spin">Stop turning</button><button id="reset">Reset</button></div>
+</footer>
+<script src="ring6_data.js"></script>
+<script src="surface.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const hex = ['#fff3b0', '#fff3b0', '#f9c74f', '#f3722c', '#d1495b', '#7b4fa3', '#2f6db5'];
+const colors = hex.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
+let shown = Array(7).fill(true), spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches, dirty = true, last = 0;
+let view;
+try { view = new SurfaceView($('c'), colors); }
+catch (e) { $('count').textContent = 'The model could not be drawn: ' + e.message; throw e; }
+const start = () => { view.rot = [1, 0, 0, 0, 0, 1, 0, -1, 0]; view.turn(-.15, .3); view.zoom = 1; };
+view.changed = () => dirty = true;
+view.touched = () => spin(false);
+$('rings').innerHTML = [1, 2, 3, 4, 5, 6].map(k => `<button class="r${k > 3 ? ' w' : ''}" style="--c:${hex[k]}" data-k="${k}" aria-label="Ring ${k}">${k}</button>`).join('');
+function update() {
+  view.setShown(shown);
+  const v = new Set(); for (const f of view.list) for (let i = 0; i < 3; i++) v.add(SURFACE.faces[3 * f + i]);
+  $('count').textContent = `${view.list.length.toLocaleString()} unit triangles, ${v.size.toLocaleString()} vertices, no crossings`;
+  document.querySelectorAll('.r').forEach(b => b.setAttribute('aria-pressed', shown[b.dataset.k]));
+  let n = 0; while (n < 6 && shown[n + 1]) n++;
+  const plain = shown.slice(n + 1).every(x => !x);
+  if (plain && n) $('peel').value = n;
+  $('peelv').textContent = plain ? (n ? n === 1 ? 'ring 1' : '1 to ' + n : 'none') : 'custom';
+  dirty = true;
+}
+function slice() {
+  const s = +$('slice').value;
+  view.cut = s ? 5.9 - s / 100 * 11.8 : 1e3; $('slicev').textContent = s ? s + '%' : 'whole'; dirty = true;
+}
+function spin(on) { spinning = on; $('spin').textContent = on ? 'Stop turning' : 'Turn'; }
+$('peel').oninput = e => { shown = shown.map((_, k) => k <= +e.target.value); update(); };
+$('slice').oninput = slice;
+$('rings').onclick = e => { const k = e.target.dataset.k; if (k) { shown[k] = !shown[k]; update(); } };
+$('edges').onclick = () => { view.edge = view.edge ? 0 : .75; $('edges').textContent = view.edge ? 'Hide edges' : 'Show edges'; dirty = true; };
+$('spin').onclick = () => spin(!spinning);
+$('reset').onclick = () => { start(); shown.fill(true); $('slice').value = 0; slice(); update(); };
+new ResizeObserver(() => dirty = true).observe($('c'));
+function frame(t) {
+  if (spinning) view.turn(Math.min(t - last, 50) * .00025, 0);
+  last = t;
+  if (dirty) { dirty = false; view.draw(); }
+  requestAnimationFrame(frame);
+}
+start(); spin(spinning); slice(); update(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

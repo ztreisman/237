@@ -1,0 +1,4 @@
+numpy
+scipy
+ipctk>=1.6
+python-sat

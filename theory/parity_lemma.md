@@ -237,6 +237,38 @@ common-edge rule. No 5-ring folding was found and none was excluded.
 **First order to real.** Of eight independent 4-ring foldings, six are now embeddings with exact edges; the other two start free of
 crossings but ran out of time. The roomiest opening with the same layer order (`experiments/roomier.py`) is the start that works.
 
+## 9. Evidence from the seven-ring embedding (`stack.py measure data/vertex_r7.npy K`)
+
+| patch | can be strictly stacked |
+|---|---|
+| 1 ring | 78.5% of 1625 |
+| 2 rings | 1.9% of 617 |
+| 3 rings | 0 of 232 |
+| 4 rings | 0 of 85 |
+
+Stackable 3-ring and 4-ring patches do exist (found by search), so k must be at least 5.
+Smallest sum of |n_T . t| over the first 700 stars and 20000 directions: 0.8945, above 0.8165 as it should be.
+
+Fewest loaded edges, all 617 two-ring patches of the seven-ring embedding (`experiments/forces.py fewest`):
+
+| loaded edges | 0 (lone star) | 1 | 2 | 3 | 4 | 5 | 6 or more | none (stackable) |
+|---|---|---|---|---|---|---|---|---|
+| patches | 444 | 76 | 21 | 43 | 8 | 6 | 7 | 12 |
+
+Of the 43 with three edges, 38 are a closed triangle.
+
+Patches containing a lone-star or one-edge pattern on interior vertices (`forces.py edges`):
+
+| embedding | 2 rings | 3 rings | 4 rings | smallest margin c, 4 rings |
+|---|---|---|---|---|
+| 5 rings | 25 of 85 | 19 of 29 | 8 of 8 | 0.138 |
+| 6 rings | 128 of 232 | 77 of 85 | 29 of 29 | 0.069 |
+| 7 rings | 515 of 617 | 226 of 232 | 85 of 85 | 0.113 |
+
+The margin is that of the best pattern in each patch. The stackable 3-ring patch found by search has none, as it must.
+These are patches of three particular embeddings, and patches of one embedding overlap.
+Tightest hinge opening: 28.8, 15.9 and 3.3 degrees at 5, 6 and 7 rings.
+
 ## 10. Does it have to be a lattice?
 
 **Embeddings do not drift towards the lattice (MEASURED).** In the 7-ring embedding 18% of the hinges are within 5 degrees of a lattice angle
@@ -282,37 +314,71 @@ a star goes round once and has exactly one pleat (two consecutive shut hinges). 
 - **3 rings: none opens.** The search is exhausted with 3 to 6 patterns, all pure layer-order contradictions, for six slightly irregular icosahedra. 40824
   foldings survive the 4-triangle pattern; 111 random ones, tested directly without learned patterns, all fail.
 Coordinates are rounded to integers, so each run is exact for an irregular icosahedron near the regular one, not for the regular one itself.
+Section 11 proves the 3-ring statement by hand for the regular one.
 So layer order gives finite bounds away from the lattice too: 0 rings on a tetrahedron, 2 on an icosahedron, at least 4 on the lattice.
 The lattice is the roomiest target tried, which is why it is the hard case; the obstruction itself needs no lattice.
 
-## 9. Evidence from the seven-ring embedding (`stack.py measure data/vertex_r7.npy K`)
+## 11. Three rings do not fold onto an icosahedron: proof by hand
 
-| patch | can be strictly stacked |
-|---|---|
-| 1 ring | 78.5% of 1625 |
-| 2 rings | 1.9% of 617 |
-| 3 rings | 0 of 232 |
-| 4 rings | 0 of 85 |
+**Theorem (PROVED, constant not worked out).** There is e > 0 such that no embedded D_3 lies within e of a folding onto the surface of the regular
+icosahedron with unit edges. (Folding: a map sending triangles to faces, every interior star once around its corner. This is automatic, since a closed
+walk of 7 steps on a 5-cycle has 6 steps one way and 1 back.)
+The argument compares one pleat strip with itself, three steps further on.
 
-Stackable 3-ring and 4-ring patches do exist (found by search), so k must be at least 5.
-Smallest sum of |n_T . t| over the first 700 stars and 20000 directions: 0.8945, above 0.8165 as it should be.
+**Step 1: paths.** Each interior star has one pleat, that is, exactly two shut hinges, and they are consecutive. *No triangle t with interior vertices has all three
+hinges shut:* let t1, t2 be the triangles folded onto t across two of its edges, v the common vertex of these edges. If t1 and t2 are on the same side
+of t, the outer one is joined to t by a hinge, and the inner one leaves the face across that very edge, so they cross. So any two of the three
+neighbours are on opposite sides of t, which is impossible for three. Hence, if va and vb are the shut hinges at v, the second one at a is not ab but
+ac, with vac the triangle on the other side of va. The shut hinges form paths ... v0 v1 v2 ... in which any three consecutive vertices span a
+triangle. All triangles of a path lie on one face F, and v_i, v_(i+3) lie at the same corner of F.
 
-Fewest loaded edges, all 617 two-ring patches of the seven-ring embedding (`experiments/forces.py fewest`):
+**Step 2: crossing edges.** Of the 7 edges at v_i, those to v_(i-1), v_(i+1) are shut and the other five, to v_(i-2), three vertices off the path, and v_(i+2), go to
+the five different neighbours of its corner. Call these crossing edges. Take 8 consecutive vertices v0,...,v7 with v3 the centre of D_3. Let p be
+the corner of v2 and v5, a that of v0 and v3, c that of v4 and v7, and a, x, y, z, c the neighbours of p in order. The star of v2 has
+crossing edges to v0, X, Y, Z, v4 and that of v5 to v3, X', Y', Z', v7, over a, x, y, z, c. All of these are within two rings of the
+centre, so their stars are complete. Consecutive ones are joined by crossing edges.
 
-| loaded edges | 0 (lone star) | 1 | 2 | 3 | 4 | 5 | 6 or more | none (stackable) |
-|---|---|---|---|---|---|---|---|---|
-| patches | 444 | 76 | 21 | 43 | 8 | 6 | 7 | 12 |
+**Step 3: outside is outside everywhere.** Let A = v0, A' = v3, P = v2, P' = v5, C = v4, C' = v7. For each corner q among a, x, y, z, c, p let D_q be the actual
+displacement from the primed to the unprimed vertex over q. It is not 0. Inside the ball of radius 1/2 around q the two stars are disjoint, and each
+separates the ball; so one star is outside the other. Along a crossing edge the two sheets are wedges with an angle bounded away from 180 degrees and
+from 0, and disjoint, so the same one is outside at both ends. Hence the same family is outside at all six corners; say the unprimed one
+(otherwise swap names). As in (*) of section 5, with e the distance to the folding,
 
-Of the 43 with three edges, 38 are a closed triangle.
+  (1)  D_q . n_t >= -C e |D_q|  for all five faces t at q (n_t the outward normal).
 
-Patches containing a lone-star or one-edge pattern on interior vertices (`forces.py edges`):
+The pleats do no harm: if the star of the primed vertex has its pleat on t, all three layers lie within O(e) of parallel and pass through that vertex.
 
-| embedding | 2 rings | 3 rings | 4 rings | smallest margin c, 4 rings |
-|---|---|---|---|---|
-| 5 rings | 25 of 85 | 19 of 29 | 8 of 8 | 0.138 |
-| 6 rings | 128 of 232 | 77 of 85 | 29 of 29 | 0.069 |
-| 7 rings | 515 of 617 | 226 of 232 | 85 of 85 | 0.113 |
+**Step 4: at a and c the displacement is normal to F.** v0 and v3 are both adjacent to v1 and v2, so both lie on the circle around the edge v1v2, and their triangles
+are within O(e) of F. So D_a = |D_a| (n_F + O(e)), with the plus sign by (1). In the same way D_c = |D_c| (n_F + O(e)).
 
-The margin is that of the best pattern in each patch. The stackable 3-ring patch found by search has none, as it must.
-These are patches of three particular embeddings, and patches of one embedding overlap.
-Tightest hinge opening: 28.8, 15.9 and 3.3 degrees at 5, 6 and 7 rings.
+**Step 5: rigid edges.** Let m_q be the midpoint of the two vertices over q; it is within e of q. For an edge qr of the icosahedron that both families cover, put
+[q>r] = D_q . (m_q - m_r). Both copies of the edge have length 1, so exactly
+
+  (2)  [q>r] = D_r . (m_q - m_r) = -[r>q].
+
+**Step 6: a corner cannot lean towards two non-adjacent neighbours.** Let q be a corner and r, s two non-adjacent neighbours. Then for small e
+
+  (3)  [q>r] + [q>s] > 0.
+
+Proof. The vectors D with D.n_t >= 0 for the five faces at q are the non-negative combinations of q - k, k the neighbours of q. Unit edges make angles 60
+degrees (adjacent neighbours) or 108 degrees (others), with cosines 1/2 and -m, m = (sqrt5 - 1)/4 = 0.309. So w = (q - r) + (q - s) satisfies
+w.(q - k) = 1 - m for k = r, s; = 1 for the common neighbour; = 1/2 - m for the remaining two. All are at least (3 - sqrt5)/4 = 0.19 > 0,
+so w.D >= c|D| on the cone, and by (1) the error is O(e)|D|. QED
+
+**Step 7: the contradiction.** a and y are non-adjacent neighbours of x; x and z of y; y and c of z. Add (3) at x, y, z:
+
+  [x>a] + [x>y] + [y>x] + [y>z] + [z>y] + [z>c] > 0.
+
+By (2) the middle four cancel, so [x>a] + [z>c] > 0. But by (2) and step 4, [x>a] = D_a . (m_x - m_a) = |D_a| (n_F.(x - a) + O(e)), and x lies below the plane of the
+face F, so this is negative. In the same way [z>c] < 0. Contradiction. QED
+
+**What was used.** Embedding only near the eight path vertices and the six fan vertices; no volume count, no assumption on how gaps vary, no bound on the
+distance between sheets, and shut hinges are allowed. So section 5's second open point (shut folds) is settled for this target.
+Order alone is not enough: all 5832 foldings with a fixed central pleat satisfy every purely combinatorial stacking rule (`experiments/ico_order.py 3`).
+Two rings fail to give the contradiction because the stars of the fan vertices are then incomplete.
+Checks: steps 1 and 2 on all 5832 foldings and the constant in step 6 (`ico_order.py 3 proof`); the linear program for the cap alone has no
+strict solution with full stars at x, y, z. This proves the outcome of the computer search in section 10 independently of it.
+
+**Towards other targets (OPEN).** The proof needs (i) a pleat strip with two copies one shift apart, displaced along n_F, (ii) a chain of corners from one end of a
+crossing edge of F around p to the other, and (iii) inequality (3) at each corner of the chain. (i) and (2) hold for every target. (iii) is a condition on the
+target's corners and is where the lattice differs: its corners allow many different stars, not one.

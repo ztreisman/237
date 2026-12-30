@@ -382,3 +382,17 @@ strict solution with full stars at x, y, z. This proves the outcome of the compu
 **Towards other targets (OPEN).** The proof needs (i) a pleat strip with two copies one shift apart, displaced along n_F, (ii) a chain of corners from one end of a
 crossing edge of F around p to the other, and (iii) inequality (3) at each corner of the chain. (i) and (2) hold for every target. (iii) is a condition on the
 target's corners and is where the lattice differs: its corners allow many different stars, not one.
+
+## 12. The same argument on the lattice: what carries over
+
+**Tips of a shut hinge (PROVED, any target).** A shut hinge ab folds triangle wab onto w'ab. Both tips stay on the circle around ab, so their gap is normal
+to the face, as in step 4 of section 11.
+
+**Which stars can sit there (COMPUTER CHECK, exact integers, first order, `experiments/tips.py`).** 259 openable lattice stars contain a given triangle. Of the
+2 x 259^2 = 134162 ways to put two of them at w and w' with a given one outside, 101700 (76%) are impossible: a shift along the normal takes some
+triangle of one into a triangle of the other. The other 32462 pass strictly; no case is undecided. Only the conditions at the common point are used.
+All 12 foldings with 3 or 4 rings that were tried satisfy the rule.
+
+**What does not carry over.** On the icosahedron each star is determined up to three choices and the chain a, x, y, z, c always exists. On the lattice the two stars at the
+tips share only 2 to 7 directions (2 in 39% of the allowed cases), and with 2 there is no chain around the point. So a contradiction needs a
+chain that runs through several shut hinges. Whether one is forced at some depth is OPEN.

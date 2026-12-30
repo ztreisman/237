@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Icosahedron folding proof</title>
+<meta name="claude:search" content="Illustrated five-step proof that three rings of the {3,7} triangle tiling cannot be folded in layers onto an icosahedron. Drawings show the zigzag pleat path in the hyperbolic disk, two nested sheets over an icosahedron that can be turned by dragging, and the inequality that gives the contradiction. White page with red, teal and yellow figures.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15111d);--ink:light-dark(#1c1626,#f4eff9);--soft:light-dark(#5b5367,#b7aec4);--line:light-dark(#cfc8d8,#4a4158);--pale:light-dark(#f3f0f6,#221c2e);--red:light-dark(#c2334a,#ff7386);--teal:light-dark(#12756a,#4fd0bf);--sun:#f9c74f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,"Avenir Next","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+header,section{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+header>*,section>*{max-width:1180px;margin-inline:auto}
+header{padding-bottom:0}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;margin-block:0 14px;text-wrap:balance}
+h2{font-size:clamp(23px,2.8vw,31px);line-height:1.15;font-weight:800;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 12px;max-width:66ch}
+header p{margin-inline:auto;max-width:1180px}
+.s{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+section:nth-of-type(even){background:var(--pale)}
+section:nth-of-type(even) .s>div{order:-1}section:nth-of-type(even) .s{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}
+figure{margin:0}svg{display:block;width:100%;height:auto;overflow:visible}
+figcaption{color:var(--soft);font-size:15px;margin-top:8px}
+svg text{fill:var(--ink);font-family:inherit;font-weight:600}
+b.o{color:var(--red)}b.i{color:var(--teal)}
+#caps{cursor:grab;touch-action:pan-y}#caps:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+@media(max-width:800px){.s,section:nth-of-type(even) .s{grid-template-columns:minmax(0,1fr)}section:nth-of-type(even) .s>div{order:-1}.s>div{order:-1}#sum{min-width:470px}figure:has(#sum){overflow-x:auto}}
+</style>
+</head>
+<body>
+<header><h1>Three rings don’t fold onto an icosahedron</h1>
+<p>Suppose three rings of the tiling with seven triangles at every corner lay in thin layers on an icosahedron, which has five. Five steps show that this can’t happen.</p></header>
+
+<section><div class="s">
+<figure><svg id="disk" viewBox="-104 -104 208 208" role="img" aria-label="Three rings of the tiling in the hyperbolic disk. Bold zigzag lines mark the shut hinges. One path of eight vertices, v0 to v7, runs through the centre, and its strip of triangles is yellow."></svg>
+<figcaption>Three rings, 85 vertices, with one possible folding. Bold edges are folded shut. The yellow strip runs along the path through the centre.</figcaption></figure>
+<div><h2>Step 1: Pleats join into zigzag paths</h2>
+<p>Seven triangles go once round a corner that has room for five, so each vertex has one pleat: two neighbouring edges folded shut.</p>
+<p>No triangle has all three edges shut, so each path goes on in a zigzag and the pleats never close up.</p>
+<svg id="stack" viewBox="0 0 320 236" role="img" aria-label="The six triangles of the strip stacked over one face of the icosahedron like an accordion."></svg>
+<figcaption>The strip folds like an accordion onto a single face F. Every third vertex is over the same corner. Layers are pulled apart to show them.</figcaption></div>
+</div></section>
+
+<section><div class="s">
+<figure><svg id="caps" viewBox="-175 -128 350 262" tabindex="0" role="img" aria-label="An icosahedron with two nested caps of five triangles around the corner p. The outer red cap has corners v0, X, Y, Z, v4 and the inner teal cap has corners v3, X prime, Y prime, Z prime, v7."></svg>
+<figcaption>Drag to turn, or use the arrow keys. The gap is exaggerated, and the caps are drawn as if the folding existed.</figcaption></figure>
+<div><h2>Step 2: Compare the strip with itself, three steps along</h2>
+<p>v2 and v5 lie over the same corner p. Around each, five edges fan out over the same five corners <i>a, x, y, z, c</i>. That gives two caps: <b class="o">one around v2</b> and <b class="i">one around v5</b>.</p>
+<p>The sheets can’t cross. If one cap is outside at one corner, it stays outside at the next, all the way round. Say the red one is outside.</p></div>
+</div></section>
+
+<section><div class="s">
+<figure><svg id="side" viewBox="0 0 420 300" role="img" aria-label="Side view along the edge v1 v2. The face F is a horizontal line from the edge to corner a. v0 and v3 are both at the same distance from the edge, one above the other, so the gap is perpendicular to F. The corner x lies below the plane of F."></svg>
+<figcaption>Seen along the edge v1–v2, which looks like a point. Corner x is drawn at its true position.</figcaption></figure>
+<div><h2>Step 3: On the strip’s own face, the gap points straight out</h2>
+<p>v0 and v3 are both joined to v1 and v2 by rigid edges. Both must stay on one circle around the edge v1–v2, so the gap between them can only point straight out of F.</p>
+<p>Corner x lies below the plane of F. So the gap at a <b class="o">points away from x</b>. The same holds at the other end, for c and z.</p></div>
+</div></section>
+
+<section><div class="s">
+<figure><svg id="cone" viewBox="-235 -145 470 340" role="img" aria-label="Pentagon of all outward directions at corner x. The directions leaning towards a and those leaning towards y are two separate regions at opposite sides."></svg>
+<figcaption>All directions in which the gap at x can point outward form this pentagon, drawn to scale. Each corner of it points directly away from one neighbour.</figcaption></figure>
+<div><h2>Step 4: A corner can’t lean two ways at once</h2>
+<p>The outer sheet may slide a little towards a neighbour of x while staying outside. But for the two neighbours <i>a</i> and <i>y</i>, which don’t touch each other, the two regions don’t meet.</p>
+<p>Write [x→a] for how far the gap at x points <em>away</em> from a. Then [x→a] + [x→y] is always positive. The same is true at y, for x and z, and at z, for y and c.</p></div>
+</div></section>
+
+<section><div class="s">
+<figure><svg id="sum" viewBox="0 0 520 318" role="img" aria-label="The chain a, x, y, z, c. The three sums at x, y and z are positive. The terms on the edges x y and y z cancel, leaving two end terms that are negative by step 3."></svg>
+</figure>
+<div><h2>Step 5: Add it up</h2>
+<p>An edge keeps its length, so whatever the gap does along it at one end, it does at the other: <span style="white-space:nowrap">[x→y] = −[y→x]</span>.</p>
+<p>Add the three inequalities. The middle terms cancel, and [x→a] + [z→c] would have to be positive. By step 3 both are negative.</p>
+<p><b>So the folding can’t exist.</b></p></div>
+</div></section>
+
+<script src="ico_proof_data.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), S = (t, a, s = '') => `<${t} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}>${s}</${t}>`;
+const poly = (P, a) => S('polygon', {points: P.map(p => p.map(x => x.toFixed(2)).join()).join(' '), ...a}), seg = (p, q, a) => S('line', {x1: p[0], y1: p[1], x2: q[0], y2: q[1], 'stroke-linecap': 'round', ...a});
+const txt = (p, s, a = {}) => S('text', {x: p[0], y: p[1], 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 14, ...a}, s);
+const halo = {stroke: 'var(--bg)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round'};
+const arrow = (p, q, c, w = 3, h = 9) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]), u = [(q[0] - p[0]) / d, (q[1] - p[1]) / d], b = [q[0] - h * u[0], q[1] - h * u[1]];
+  return seg(p, b, {stroke: c, 'stroke-width': w}) + poly([q, [b[0] - h * .55 * u[1], b[1] + h * .55 * u[0]], [b[0] + h * .55 * u[1], b[1] - h * .55 * u[0]]], {fill: c}); };
+const add = (a, b, t = 1) => a.map((x, i) => x + t * b[i]), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0), unit = a => a.map(x => x / Math.hypot(...a)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+// step 1: the disk
+{ const P = DISK.p.map(([x, y]) => [100 * x, -100 * y]), geo = (a, b) => {                     // hyperbolic edge as a circle arc
+    const [p, q] = [a, b].map(i => DISK.p[i]), d = p[0] * q[1] - p[1] * q[0]; if (Math.abs(d) < 1e-6) return `L${P[b]}`;
+    const A = dot(p, p) + 1, B = dot(q, q) + 1, c = [(A * q[1] - B * p[1]) / (2 * d), (B * p[0] - A * q[0]) / (2 * d)], r = Math.sqrt(dot(c, c) - 1);
+    return `A${100 * r} ${100 * r} 0 0 ${d > 0 ? 1 : 0} ${P[b]}`; };
+  const {v, f, shut, A, B} = DISK, on = new Set(v.slice(0, -2).map((x, i) => v.slice(i, i + 3).sort((a, b) => a - b).join())); let s = S('circle', {r: 100, fill: 'none', stroke: 'var(--line)', 'stroke-width': .5});
+  for (const t of f) s += S('path', {d: `M${P[t[0]]}${geo(t[0], t[1])}${geo(t[1], t[2])}${geo(t[2], t[0])}Z`, fill: on.has([...t].sort((a, b) => a - b).join()) ? 'var(--sun)' : 'none', stroke: 'var(--line)', 'stroke-width': .5});
+  const path = new Set(v.slice(1).map((x, i) => [v[i], x].sort((a, b) => a - b).join()));
+  for (const e of shut) { const main = path.has(e.join()), R = Math.max(...e.map(i => Math.hypot(...P[i]))); s += S('path', {d: `M${P[e[0]]}${geo(...e)}`, fill: 'none', stroke: main ? 'light-dark(#1c1626,' + '#f4eff9)' : 'var(--soft)', 'stroke-width': main ? 2.2 : R > 85 ? .9 : 1.4, 'stroke-linecap': 'round'}); }
+  v.forEach((x, i) => { const r = Math.hypot(...P[x]) > 60 ? 4.6 : 6; s += S('circle', {cx: P[x][0], cy: P[x][1], r, fill: i % 3 == 2 ? 'var(--ink)' : 'var(--bg)', stroke: 'var(--ink)', 'stroke-width': .8}) + txt(P[x], 'v' + i, {'font-size': r, style: i % 3 == 2 ? 'fill:var(--bg)' : ''}); });
+  $('disk').innerHTML = s; }
+
+// step 1: the accordion, six triangles over one face
+{ const C = [[40, 0], [250, 0], [120, 52]], lay = i => 158 - 26 * (5 - i) + 0, at = (k, i) => [C[k % 3][0], C[k % 3][1] + lay(i)]; let s = poly(C.map(p => [p[0], p[1] + 178]), {fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4'}) + txt([262, 186], 'F', {'text-anchor': 'start', 'font-size': 18});
+  for (let i = 5; i >= 0; i--) { const y = 5 - i, h = k => { const c = C[k % 3]; return [c[0], c[1] + 20 + 25 * i]; };
+    s += poly([i, i + 1, i + 2].map(h), {fill: 'var(--sun)', 'fill-opacity': .9, stroke: 'light-dark(#8a6510,#15111d)', 'stroke-width': 1});
+    if (i < 5) s += ''; }
+  // hinge i+1,i+2 joins layer i to layer i+1
+  for (let i = 0; i < 5; i++) { const h = (k, l) => [C[k % 3][0], C[k % 3][1] + 20 + 25 * l]; for (const k of [i + 1, i + 2]) s += seg(h(k, i), h(k, i + 1), {stroke: 'var(--ink)', 'stroke-width': 2.4}); }
+  const lab = [[0, 'v0, v3, v6'], [1, 'v1, v4, v7'], [2, 'v2, v5']];
+  s += txt([40, 6], 'over a: v0, v3, v6', {'text-anchor': 'start', 'font-size': 13}) + txt([250, 6], 'over c: v1, v4, v7', {'font-size': 13}) + txt([132, 234], 'over p: v2, v5', {'text-anchor': 'start', 'font-size': 13});
+  $('stack').innerHTML = s; }
+
+// the icosahedron, unit edges; ring = a, x, y, z, c around p
+const g = (1 + 5 ** .5) / 2, V = []; for (const a of [1, -1]) for (const b of [g, -g]) V.push([0, a / 2, b / 2], [a / 2, b / 2, 0], [b / 2, 0, a / 2]);
+const near = (i, j) => Math.abs(Math.hypot(...add(V[i], V[j], -1)) - 1) < 1e-9, idx = [...V.keys()], link = q => { const N = idx.filter(i => near(i, q)), R = [N[0]]; while (R.length < 5) R.push(N.find(n => !R.includes(n) && near(n, R.at(-1)))); return R; };
+const p = 0, ring = link(p), [a, x, y, z, c] = ring, faces = idx.flatMap(i => idx.flatMap(j => idx.filter(k => i < j && j < k && near(i, j) && near(j, k) && near(i, k)).map(k => [i, j, k])));
+const normal = t => { const n = unit(cross(add(V[t[1]], V[t[0]], -1), add(V[t[2]], V[t[0]], -1))); return dot(n, V[t[0]]) > 0 ? n : n.map(q => -q); };
+
+// step 2: two caps
+{ const out = v => add(v, unit(v), .26), names = {[p]: ['v2', 'v5'], [a]: ['v0', 'v3'], [x]: ['X', 'X′'], [y]: ['Y', 'Y′'], [z]: ['Z', 'Z′'], [c]: ['v4', 'v7']};
+  const ez0 = unit(V[p]), ex0 = unit(add(V[x], V[z], -1)), ey0 = cross(ez0, ex0); let yaw = .32, tilt = -.95;
+  const draw = () => { const see = v => { const [X, Y, Z] = [dot(v, ex0), dot(v, ey0), dot(v, ez0)], cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), X1 = cy * X - sy * Y, Y1 = sy * X + cy * Y; return [112 * X1, -112 * (ct * Y1 - st * Z) , -(-st * Y1 - ct * Z)]; };
+    const items = [], cap = faces.filter(t => t.includes(p));
+    for (const t of faces) { const Q = t.map(i => see(V[i])), n = see(normal(t))[2]; items.push([Math.min(...Q.map(q => q[2])) - 5, poly(Q.map(q => q.slice(0, 2)), {fill: n > 0 ? 'var(--bg)' : 'none', 'fill-opacity': .55, stroke: 'var(--line)', 'stroke-width': 1, 'stroke-linejoin': 'round'})]); }
+    [['var(--teal)', q => V[q], .8], ['var(--red)', q => out(V[q]), .3]].forEach(([col, f, o], k) => { for (const t of cap) { const Q = t.map(i => see(f(i))); items.push([k * 5 + dot(Q.map(q => q[2]), [1, 1, 1]) / 3, poly(Q.map(q => q.slice(0, 2)), {fill: col, 'fill-opacity': o, stroke: col, 'stroke-width': 1.8, 'stroke-linejoin': 'round'})]); } });
+    let s = items.sort((m, n) => m[0] - n[0]).map(i => i[1]).join(''), C = see(V[p]);
+    for (const q of [p, ...ring]) { const I = see(V[q]), O = see(out(V[q])); s += seg(I, O, {stroke: 'var(--ink)', 'stroke-width': 1.2, 'stroke-dasharray': '3 3'});
+      for (const [w, col, k] of [[I, 'var(--teal)', 1], [O, 'var(--red)', 0]]) { const d = q == p ? [0, k ? 1 : -1] : unit([w[0] - C[0], w[1] - C[1]]), r = k && q != p ? -15 : 15; s += S('circle', {cx: w[0], cy: w[1], r: 3.5, fill: col}) + txt([w[0] + r * d[0], w[1] + r * d[1]], names[q][k], {'font-size': 14, ...halo, style: `fill:${col}`}); } }
+    $('caps').innerHTML = s; };
+  let at = null; const E = $('caps');
+  E.addEventListener('pointerdown', e => { at = [e.clientX, e.clientY]; E.setPointerCapture(e.pointerId); });
+  E.addEventListener('pointermove', e => { if (!at) return; yaw += (e.clientX - at[0]) * .01; tilt = Math.max(-1.5, Math.min(0, tilt - (e.clientY - at[1]) * .008)); at = [e.clientX, e.clientY]; draw(); });
+  for (const k of ['pointerup', 'pointercancel']) E.addEventListener(k, () => at = null);
+  E.addEventListener('keydown', e => { const d = {ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .1], ArrowDown: [0, -.1]}[e.key]; if (d) { e.preventDefault(); yaw += d[0]; tilt = Math.max(-1.5, Math.min(0, tilt + d[1])); draw(); } });
+  draw(); }
+
+// step 3: side view along the edge from c to p
+{ const mid = add(V[c], V[p]).map(q => q / 2), n = normal([a, c, p]), u = unit(add(V[a], mid, -1)), k = 235, o = [70, 118], pr = v => [o[0] + k * dot(add(v, mid, -1), u), o[1] - k * dot(add(v, mid, -1), n)], R = 3 ** .5 / 2, th = .26, on = t => [o[0] + k * R * Math.cos(t), o[1] - k * R * Math.sin(t)], X = pr(V[x]);
+  let s = seg([20, o[1]], [400, o[1]], {stroke: 'var(--line)', 'stroke-width': 1.5, 'stroke-dasharray': '5 5'}) + txt([400, o[1] - 12], 'plane of F', {'text-anchor': 'end', 'font-size': 13, style: 'fill:var(--soft)'});
+  const A1 = on(.42), A2 = on(-.42); s += S('path', {d: `M${A1}A${k * R} ${k * R} 0 0 1 ${A2}`, fill: 'none', stroke: 'var(--line)', 'stroke-width': 1.5});
+  const O = on(th), I = on(-.0); s += seg(o, O, {stroke: 'var(--red)', 'stroke-width': 4}) + seg(o, I, {stroke: 'var(--teal)', 'stroke-width': 4}) + seg(I, X, {stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-opacity': .55});
+  s += arrow(add(I, [9, 0]), add(O, [9, 3]), 'var(--red)', 4, 12) + S('circle', {cx: o[0], cy: o[1], r: 6, fill: 'var(--ink)'}) + S('circle', {cx: O[0], cy: O[1], r: 5, fill: 'var(--red)'}) + S('circle', {cx: I[0], cy: I[1], r: 5, fill: 'var(--teal)'}) + S('circle', {cx: X[0], cy: X[1], r: 5, fill: 'var(--ink)'});
+  s += txt([o[0], o[1] + 22], 'v1–v2', {'font-size': 14}) + txt([O[0] - 18, O[1] - 14], 'v0', {style: 'fill:var(--red)', 'font-size': 15}) + txt([I[0] - 20, I[1] + 18], 'v3 (over a)', {style: 'fill:var(--teal)', 'font-size': 15, 'text-anchor': 'end'}) + txt([X[0], X[1] + 20], 'x', {'font-size': 16}) + txt([I[0] + 16, (I[1] + O[1]) / 2 - 8], 'gap at a', {'text-anchor': 'start', style: 'fill:var(--red)', 'font-size': 15});
+  $('side').innerHTML = s; }
+
+// step 4: the cone of outward directions at x, cut by the plane at distance 1 along its axis
+{ const N = link(x), ax = unit(V[x]), e1 = unit(add(add(V[y], V[a], -1), ax, -dot(add(V[y], V[a], -1), ax))), e2 = cross(ax, e1), K = 100, cut = w => { const d = dot(w, ax); return [dot(w, e1) / d, dot(w, e2) / d]; };
+  const sg = cut(add(V[x], V[p], -1))[1] > 0 ? 1 : -1, scr = q => [K * q[0], sg * K * q[1]], pent = N.map(k => cut(add(V[x], V[k], -1)));
+  const half = to => { const w = add(V[x], V[to], -1), f = q => dot(add(add(ax, e1, q[0]), e2, q[1]), w), out = []; pent.forEach((q, i) => { const r = pent[(i + 1) % 5], fq = f(q), fr = f(r); if (fq < 0) out.push(q); if (fq * fr < 0) { const t = fq / (fq - fr); out.push([q[0] + t * (r[0] - q[0]), q[1] + t * (r[1] - q[1])]); } }); return out.map(scr); };
+  const cen = P => [0, 1].map(i => P.reduce((s, q) => s + q[i], 0) / P.length), A = half(a), Y = half(y); let s = poly(pent.map(scr), {fill: 'var(--bg)', stroke: 'var(--ink)', 'stroke-width': 2}) + poly(A, {fill: 'var(--red)', 'fill-opacity': .85}) + poly(Y, {fill: 'var(--teal)', 'fill-opacity': .85});
+  s += poly(pent.map(scr), {fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2}) + S('circle', {r: 4, fill: 'var(--ink)'}) + txt([0, 18], 'straight out', {'font-size': 14});
+  N.forEach((k, i) => { const q = scr(pent[i]), d = Math.hypot(...q), nm = {[a]: 'a', [y]: 'y', [p]: 'p'}[k]; s += nm ? txt(nm == 'p' ? [0, q[1] + 18] : [q[0] + Math.sign(q[0]) * 10, q[1]], `away from ${nm}`, {'font-size': 14, 'text-anchor': nm == 'p' ? 'middle' : q[0] < 0 ? 'end' : 'start'}) : ''; });
+  const ca = cen(A), cy = cen(Y); s += [[ca, 'a'], [cy, 'y']].map(([q, k]) => txt(add(q, [0, -9]), 'towards', {style: 'fill:var(--bg)', 'font-size': 14}) + txt(add(q, [0, 9]), k, {style: 'fill:var(--bg)', 'font-size': 14})).join('');
+  $('cone').innerHTML = s; }
+
+// step 5: the chain
+{ const X = [50, 155, 260, 365, 470], nm = ['a', 'x', 'y', 'z', 'c'], yy = 128; let s = '';
+  for (let i = 0; i < 4; i++) s += seg([X[i], yy], [X[i + 1], yy], {stroke: 'var(--ink)', 'stroke-width': 3});
+  [[1, 'x→a', 'x→y'], [2, 'y→x', 'y→z'], [3, 'z→y', 'z→c']].forEach(([i, l, r]) => { const e1 = i == 1, e2 = i == 3; s += S('path', {d: `M${X[i] - 48} ${yy - 40}v-12h96v12`, fill: 'none', stroke: 'var(--soft)', 'stroke-width': 1.5}) + txt([X[i], yy - 82], 'step 4', {'font-size': 13, style: 'fill:var(--soft)'}) + txt([X[i], yy - 65], 'sum > 0', {'font-size': 15});
+    s += txt([X[i] - 27, yy - 24], `[${l}]`, {'font-size': 14, style: e1 ? 'fill:var(--red)' : ''}) + txt([X[i] + 27, yy - 24], `[${r}]`, {'font-size': 14, style: e2 ? 'fill:var(--red)' : ''}); });
+  for (const i of [1, 2]) { const m = (X[i] + X[i + 1]) / 2; s += S('path', {d: `M${X[i] + 27} ${yy - 13}Q${m} ${yy + 62} ${X[i + 1] - 27} ${yy - 13}`, fill: 'none', stroke: 'var(--soft)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4'}) + txt([m, yy + 42], 'cancel', {'font-size': 14, style: 'fill:var(--soft)'}); }
+  nm.forEach((t, i) => { const end = i % 4 == 0; s += S('circle', {cx: X[i], cy: yy, r: 13, fill: end ? 'var(--sun)' : 'var(--ink)'}) + txt([X[i], yy], t, {'font-size': 16, style: end ? 'fill:#1c1626' : 'fill:var(--bg)'}); });
+  for (const i of [0, 4]) s += txt([i ? 510 : 10, yy + 36], 'gap straight out', {'font-size': 13, 'text-anchor': i ? 'end' : 'start', style: 'fill:var(--soft)'}) + txt([i ? 510 : 10, yy + 52], '(step 3)', {'font-size': 13, 'text-anchor': i ? 'end' : 'start', style: 'fill:var(--soft)'});
+  s += seg([10, 208], [510, 208], {stroke: 'var(--line)', 'stroke-width': 1.5}) + txt([260, 238], '[x→a] + [z→c] > 0', {'font-size': 22}) + txt([260, 262], 'but by step 3', {'font-size': 14, style: 'fill:var(--soft)'}) + txt([260, 290], '[x→a] < 0   and   [z→c] < 0', {'font-size': 22, style: 'fill:var(--red)'});
+  $('sum').innerHTML = s; }
+}
+</script>
+</body>
+</html>

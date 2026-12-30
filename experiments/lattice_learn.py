@@ -213,11 +213,27 @@ class Learn:
         s.T = T = Tiling(rings); s.rnd = random.Random(seed); s.sat = Solver(name=solver); s.nv = 4 * len(T.inner); W = words(); s.trie = {}; s.pat = []; s.nc = s.act = s.inner_rounds = 0
         for e in T.inner:
             x = [T.var(e, ty) for ty in range(4)]; s.sat.add_clause(x); [s.sat.add_clause([-x[i], -x[j]]) for i in range(4) for j in range(i)]
+        s.sel = {}
         for v, c in T.cyc.items():
-            sel = list(range(s.nv + 1, s.nv + 1 + len(W))); s.nv += len(W); s.sat.add_clause(sel); e = [(min(v, a), max(v, a)) for a in c]
+            sel = s.sel[v] = list(range(s.nv + 1, s.nv + 1 + len(W))); s.nv += len(W); s.sat.add_clause(sel); e = [(min(v, a), max(v, a)) for a in c]
             for z, w in zip(sel, W): [s.sat.add_clause([-z, T.var(e[i], w[i])]) for i in range(7)]
             for i in range(7):
                 for ty in range(4): s.sat.add_clause([-T.var(e[i], ty)] + [z for z, w in zip(sel, W) if w[i] == ty])
+    def tips(s):
+        """stars that cannot sit at the two tips of a shut hinge (tips.py), as clauses; one more variable per hinge: which tip is outside"""
+        import tips
+        T = s.T; W = {w: i for i, w in enumerate(words())}; A = tips.S; n = tips.n
+        wd = [tuple(int(((tips.V[x[i - 1]] - tips.V[x[(i + 1) % 7]]) ** 2).sum()) // 2 for i in range(7)) for x in A]
+        ok = {g: [[j for j, B in enumerate(A) if tips.fits(x, B, g * n) is not None] for x in A] for g in (1, -1)}
+        def lit(v, a, b, j):                    # the selector at v for star j, whose places 0, 1 are the vertices a, b
+            c = T.cyc[v]; i, k = c.index(a), c.index(b); d = 1 if (k - i) % 7 == 1 else -1; w = [0] * 7
+            for q in range(7): w[(i + d * q) % 7] = wd[j][q]
+            return s.sel[v][W[tuple(w)]]
+        for (a, b), k in T.inner.items():
+            u, v = T.on[a, b]
+            if u not in T.cyc or v not in T.cyc: continue
+            s.nv += 1; g = s.nv; shut = T.var((a, b), 0); L = [lit(v, a, b, j) for j in range(len(A))]
+            for i in range(len(A)): x = lit(u, a, b, i); s.sat.add_clause([-shut, -g, -x] + [L[j] for j in ok[1][i]]); s.sat.add_clause([-shut, g, -x] + [L[j] for j in ok[-1][i]])
     def forbid(s, tree):
         """remember a pattern. It reaches the solver, at all places, when a proposed folding first contains it: this keeps memory small"""
         node = s.trie
@@ -317,7 +333,7 @@ def pool(G, tag, sent, seen):
 
 if __name__ == "__main__":
     rings, sec, seed = int(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]); t0 = time.time(); G = Learn(rings, seed); T = G.T; r = 0; tag = f"r{rings}_s{seed}"; f = f"runs/learn_{tag}"; last = 0
-    G.fine, G.re, G.level, G.maxlen, seen, found = set(), {}, {}, 60, set(), 0; sent, n = pool(G, tag, 0, seen); tp = time.time()
+    G.tips() if "notips" not in sys.argv else None; G.fine, G.re, G.level, G.maxlen, seen, found = set(), {}, {}, 60, set(), 0; sent, n = pool(G, tag, 0, seen); tp = time.time()
     print(f"rings {rings}: {len(T.F)} triangles, {len(T.inner)} hinges, {len(T.cyc)} stars, {n} patterns loaded, t {time.time() - t0:.0f}", flush=True); ts = tc = 0
     for p in sys.argv[4:]:
         if p.endswith(".npz"):

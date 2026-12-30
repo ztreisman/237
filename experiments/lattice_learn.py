@@ -3,8 +3,8 @@ A folding is a hinge type on every inner edge: 0 shut, 1 tetra (70.5), 2 octa (1
 SAT solver: every star is one of the 22 types that can open. Each proposed folding is checked for a first-order opening (z3, exact, the rules
 of lattice_layer.py). If a set of triangles cannot open, it is shrunk to a minimal connected one, and that pattern is forbidden at every
 place of the tiling. UNSAT = no folding with that many rings opens to first order.
-  python lattice_learn.py RINGS SECONDS SEED"""
-import json, os, random, sys, time
+  python lattice_learn.py RINGS SECONDS SEED [first] [START.npz]     START: a folding of fewer rings to begin from; 'first' stops at the first find"""
+import json, os, random, re, shutil, subprocess, sys, time
 from collections import deque
 import numpy as np
 import z3
@@ -83,26 +83,59 @@ def conditions(T, tris, pos):
         for p in P: lay.setdefault(p, []).append(t)
     return out
 
-def opens(T, tris, pos, core=False, conds=None):
-    """can these triangles open to first order? With core=True an unsat answer comes with the set of triangles responsible"""
-    Z = z3.SolverFor("QF_LRA"); u = {}; U = lambda a: u.setdefault(a, [z3.Real(f"u{a}_{i}") for i in range(3)])
-    dot = lambda a, b, d: z3.Sum([d[i] * (U(a)[i] - U(b)[i]) for i in range(3) if d[i]]); L = {t: z3.Bool("t%d_%d_%d" % t) for t in tris} if core else None
-    E = {}
-    for t in tris:
-        for i in range(3): E.setdefault((t[0], t[1]) if i == 0 else (t[0], t[2]) if i == 1 else (t[1], t[2]), []).append(t)
-    for (a, b), q in E.items():
-        c = dot(a, b, sub(pos[a], pos[b])) == 0
-        if core: Z.add(z3.Implies(z3.Or([L[t] for t in q]), c))
-        else: Z.add(c)
+def opens(T, tris, pos, core=False, conds=None, tries=60):
+    """can these triangles open to first order? With core=True an unsat answer comes with the set of triangles responsible.
+    (None, None): undecided after so many tries"""
     if conds is None: conds = conditions(T, tris, pos)
+    vs = sorted({a for t in tris for a in t}); nm = lambda t: "t%d_%d_%d" % t; w = ["(declare-const u%d_%d Real)" % (a, i) for a in vs for i in range(3)]; E = {}      # SMT-LIB text: far faster than building terms in Python
+    if core: w += ["(declare-const %s Bool)" % nm(t) for t in tris]
+    for t in tris:
+        for e in ((t[0], t[1]), (t[0], t[2]), (t[1], t[2])): E.setdefault(e, []).append(t)
+    for (a, b), q in E.items():
+        c = "(= %s 0)" % linear(a, b, sub(pos[a], pos[b])); w.append("(assert (=> (or %s) %s))" % (" ".join(map(nm, q)), c) if core else "(assert %s)" % c)
     for t, q, alts in conds:
-        c = z3.Or([z3.And([dot(a, b, d) > 0 for a, b, d in alt]) for alt in alts])
-        Z.add(z3.Implies(z3.And(L[t], L[q]), c) if core else c)
-    r = Z.check([L[t] for t in tris] if core else [])
-    if r == z3.sat: return True, (Z.model(), u)
+        c = "(or %s)" % " ".join("(and %s)" % " ".join("(> %s 0)" % linear(a, b, d) for a, b, d in alt) for alt in alts) if alts else "false"
+        w.append("(assert (=> (and %s %s) %s))" % (nm(t), nm(q), c) if core else "(assert %s)" % c)
+    for k in range(tries):                    # both solvers now and then get lost for hours: restart in a new order, with growing limits
+        lim = 2 * 1.35 ** k
+        if YICES and (k % 4 or len(tris) > 60) and k % 4 != 3:
+            a = yices(w, [nm(t) for t in tris] if core else [], vs, tris, lim, k)
+            if a: break
+        else:
+            a = None; Z = z3.SolverFor("QF_LRA"); Z.set("timeout", int(1000 * lim), "random_seed", k); Z.from_string("\n".join(w)); r = Z.check([z3.Bool(nm(t)) for t in tris] if core else [])
+            if r != z3.unknown: break
+    else: return None, None
+    if k > SLOW[0]: print(f"    slow: {len(tris)} triangles {len(conds)} pairs {'core' if core else 'plain'} tries {k + 1}, {a[0] if a else r}", flush=True)
+    if a: return a
+    if r == z3.sat: m = Z.model(); q = lambda x: (lambda y: y.numerator_as_long() / y.denominator_as_long())(m.eval(x, model_completion=True)); return True, {a: [q(z3.Real("u%d_%d" % (a, i))) for i in range(3)] for a in vs}
     if r != z3.unsat: raise RuntimeError("z3 unknown")
     if not core: return False, None
-    names = {str(L[t]): t for t in tris}; return False, {names[str(x)] for x in Z.unsat_core()}
+    names = {nm(t): t for t in tris}; return False, {names[str(x)] for x in Z.unsat_core()}
+
+YICES = os.environ.get("YICES") or shutil.which("yices-smt2")      # exact as well, and far faster than z3 on large patches
+SLOW = [5]
+def yices(w, names, vs, tris, lim, k):
+    if k: w = [x for x in w if x.startswith("(d")] + random.Random(k).sample([x for x in w if x.startswith("(a")], sum(x.startswith("(a") for x in w))
+    head = "(set-option :produce-unsat-assumptions true)\n" if names else ""
+    ask = "(check-sat-assuming (%s))" % " ".join(names) if names else "(check-sat)"
+    def run(tail): return subprocess.run([YICES], input=head + "(set-logic QF_LRA)\n" + "\n".join(w) + "\n" + ask + tail, capture_output=True, text=True, timeout=lim).stdout
+    try: out = run("\n(get-unsat-assumptions)\n" if names else "\n(get-value (%s))\n" % " ".join("u%d_%d" % (a, i) for a in vs for i in range(3)))
+    except subprocess.TimeoutExpired: return None
+    r = out.split(None, 1)[0] if out.strip() else ""
+    if r == "unsat": return False, {t for t, n in zip(tris, names) if n in set(out.replace("(", " ").replace(")", " ").split())} if names else None
+    if r != "sat": raise RuntimeError("yices: " + out[:300])
+    if names: return True, None
+    val = {}                        # values look like 3, (- 3), (/ 1 2), (- (/ 1 2)) or (/ (- 1) 2)
+    for m in re.finditer(r"\((u\d+_\d+)\s+((?:[^()]|\((?:[^()]|\([^()]*\))*\))+)\)", out): n = [int(x) for x in re.findall(r"\d+", m[2])]; val[m[1]] = (-1) ** m[2].count("-") * n[0] / (n[1] if len(n) > 1 else 1)
+    return True, {a: [val["u%d_%d" % (a, i)] for i in range(3)] for a in vs}
+
+def linear(a, b, d):
+    """d . (u_a - u_b)"""
+    out = []
+    for i in range(3):
+        k = d[i]
+        if k: x = "(- u%d_%d u%d_%d)" % ((a, i, b, i) if k > 0 else (b, i, a, i)); out.append(x if abs(k) == 1 else "(* %d %s)" % (abs(k), x))
+    return "(+ %s 0)" % " ".join(out)
 
 def nbr(T, t): return [tuple(sorted(h)) for h in (T.step(t, c) for c in range(3)) if h]
 def connect(T, core, tris):
@@ -117,7 +150,7 @@ def connect(T, core, tris):
                 if h in tris and h not in par: par[h] = t; q.append(h)
         while t is not None: S.add(t); t = par[t]
     return S
-def shrink(T, S, hinge, rnd):
+def shrink(T, S, hinge, rnd, stack=False):
     """remove triangles one by one while the set stays connected and cannot open"""
     S = set(S); again = True
     while again:
@@ -126,6 +159,7 @@ def shrink(T, S, hinge, rnd):
             R = S - {t}
             if sum(h in R for h in nbr(T, t)) > 1 and not joined(T, R): continue
             pos, _, _ = unfold(T, hinge, R); tr = sorted(R); cond = conditions(T, tr, pos)
+            if stack: cond = [x for x in cond if len(x[2]) == 2]
             if not cond: continue
             ok, c = opens(T, tr, pos, core=True, conds=cond)
             if not ok: S = connect(T, c, R); again = True; break
@@ -137,17 +171,35 @@ def joined(T, R):
             if h in R and h not in seen: seen.add(h); s.append(h)
     return len(seen) == len(R)
 
+def tables(T):
+    """over flags: the flag across the edge opposite corner c, and the index of that edge"""
+    if not hasattr(T, "nxt"):
+        ix = {g: i for i, g in enumerate(T.flags)}; n = len(ix); T.nxt = np.full((3, n + 1), n, np.int32); T.ei = np.full((3, n + 1), len(T.inner), np.int32)
+        for g, i in ix.items():
+            for c in range(3):
+                h = T.step(g, c)
+                if h: T.nxt[c, i] = ix[h]; T.ei[c, i] = T.inner[T.edge(g, c)]
+    return len(T.flags)
 def places(T, tree):
     """clauses forbidding the pattern at every place of the disk"""
-    out = set()
-    for g in T.flags:
-        fl = [g]; cl = []
-        for i, c, ty in tree:
-            h = T.step(fl[i], c)
-            if h is None: break
-            cl.append(-T.var(T.edge(fl[i], c), ty)); fl.append(h)
-        else: out.add(tuple(sorted(cl)))
-    return out
+    n = tables(T); fl = [np.arange(n)]; cl = []
+    for i, c, ty in tree: cl.append(4 * T.ei[c][fl[i]] + ty + 1); fl.append(T.nxt[c][fl[i]])
+    ok = np.all([f < n for f in fl], 0); return {tuple(x) for x in np.unique(np.sort(-np.array(cl).T[ok], 1), axis=0).tolist()} if ok.any() else set()
+def broken(T, trie, hinge):
+    """numbers of the waiting patterns that this folding contains. trie: patterns by their steps (parent, corner, type), number at the end"""
+    n = tables(T); h = np.full(len(T.inner) + 1, 9, np.int8); out = set()
+    for e, k in T.inner.items(): h[k] = hinge[e]
+    def go(node, fl):
+        if node.get(None, -1) >= 0: out.add(node[None])
+        by = {}
+        for st in node:
+            if st is not None: by.setdefault(st[:2], []).append(st)
+        for (i, c), sts in by.items():
+            k = T.ei[c][fl[i]]; hk = h[k]
+            for st in sts:
+                m = np.nonzero(hk == st[2])[0]
+                if len(m): f = [x[m] for x in fl]; go(node[st], f + [T.nxt[c][f[i]]])
+    go(trie, [np.arange(n)]); return out
 
 def words():
     W, _ = types(); out = set()
@@ -157,8 +209,8 @@ def words():
     return sorted(out)
 
 class Learn:
-    def __init__(s, rings, seed, solver="cadical195"):
-        s.T = T = Tiling(rings); s.rnd = random.Random(seed); s.sat = Solver(name=solver); s.nv = 4 * len(T.inner); W = words(); s.clauses = set(); s.pat = []
+    def __init__(s, rings, seed, solver="glucose4"):
+        s.T = T = Tiling(rings); s.rnd = random.Random(seed); s.sat = Solver(name=solver); s.nv = 4 * len(T.inner); W = words(); s.trie = {}; s.pat = []; s.nc = s.act = s.inner_rounds = 0
         for e in T.inner:
             x = [T.var(e, ty) for ty in range(4)]; s.sat.add_clause(x); [s.sat.add_clause([-x[i], -x[j]]) for i in range(4) for j in range(i)]
         for v, c in T.cyc.items():
@@ -167,14 +219,41 @@ class Learn:
             for i in range(7):
                 for ty in range(4): s.sat.add_clause([-T.var(e[i], ty)] + [z for z, w in zip(sel, W) if w[i] == ty])
     def forbid(s, tree):
-        new = places(s.T, tree) - s.clauses; s.clauses |= new
-        for c in new: s.sat.add_clause(list(c))
-        s.pat.append(tree); return len(new)
+        """remember a pattern. It reaches the solver, at all places, when a proposed folding first contains it: this keeps memory small"""
+        node = s.trie
+        for st in map(tuple, tree): node = node.setdefault(st, {})
+        if None in node: return 0
+        node[None] = len(s.pat); s.pat.append(tree); return 1
+    def propose(s):
+        """a folding without any known forbidden pattern"""
+        keep = s.prev if s.bad else None
+        while True:
+            h = s.model()
+            if h is None: return None
+            s.prev = keep if keep else h                    # stay near the last checked folding until the known patterns are gone
+            new = broken(s.T, s.trie, h)
+            if not new: s.prev = h; return h
+            s.inner_rounds += 1
+            for q in new:
+                node = s.trie
+                for st in map(tuple, s.pat[q]): node = node[st]
+                node[None] = -1; s.act += 1
+                for c in places(s.T, s.pat[q]): s.sat.add_clause(c); s.nc += 1
     def model(s):
-        s.sat.set_phases([v if s.rnd.random() < .25 else -v for v in range(1, 4 * len(s.T.inner) + 1)]) if hasattr(s.sat, "set_phases") and s.sat_phase else None
-        if not s.sat.solve(): return None
-        m = s.sat.get_model(); return {e: next(ty for ty in range(4) if m[4 * k + ty] > 0) for e, k in s.T.inner.items()}
-    sat_phase = False
+        """local repair: stay as close to the previous folding as the solver's preferred values allow"""
+        if s.prev: s.sat.set_phases([(1 if s.prev.get(e) == ty else -1) * T.var(e, ty) for T in [s.T] for e in T.inner for ty in range(4)])
+        S = s.bad; base = s.prev
+        while S:                # change only hinges near the triangles that could not open; widen if that is impossible
+            for _ in range(1 + s.rnd.randrange(2 + min(s.stall // 15, 4))): S = S | {h for t in S for h in nbr(s.T, t)}
+            if len(S) > .6 * len(s.T.F): break
+            free = {e for f in S for e in ((f[0], f[1]), (f[0], f[2]), (f[1], f[2]))}
+            if s.sat.solve(assumptions=[s.T.var(e, base[e]) for e in s.T.inner if e not in free]): break
+        else: S = None
+        if not S or len(S) > .6 * len(s.T.F):
+            s.wide += 1
+            if not s.sat.solve(): return None
+        m = s.sat.get_model(); s.prev = {e: next(ty for ty in range(4) if m[4 * k + ty] > 0) for e, k in s.T.inner.items()}; return s.prev
+    prev = None; bad = None; wide = big = stall = 0        # stall: rounds in a row that failed only on the whole sheet; repairs widen with it
     def regions(s):
         """patches to test, small first: pairs of neighbouring stars, then 2-ring and 3-ring disks around every vertex, then everything"""
         if hasattr(s, "reg"): return s.reg
@@ -186,22 +265,38 @@ class Learn:
         return s.reg
     def check(s, hinge, stop):
         """learn patterns from this folding; [] if it opens as a whole. Larger patches are tested only when all smaller ones open."""
-        T = s.T; got = []; pos, _, ok = unfold(T, hinge, T.F); assert ok
-        assert all(sum(x * x for x in sub(pos[a], pos[b])) == 2 for a, b in T.on)
+        T = s.T; got = []; s.bad = None; pos, _, ok = unfold(T, hinge, T.F); assert ok
+        assert sum(x * x for x in VT[0]) != 2 or all(sum(x * x for x in sub(pos[a], pos[b])) == 2 for a, b in T.on)       # on the FCC lattice
         cond = conditions(T, sorted(T.F), pos)
-        for level, L in enumerate(s.regions()):
-            L = list(L); s.rnd.shuffle(L); used = set()
-            for R in L:
+        two = [x for x in cond if len(x[2]) == 2]           # first the layer order of triangles folded exactly onto each other (most contradictions are of this kind), then all rules
+        for stack, level, L in [(True, i, L) for i, L in enumerate(s.regions())] + [(False, i, L) for i, L in enumerate(s.regions())]:
+            L = list(L); s.rnd.shuffle(L); used = set(); al = two if stack else cond
+            while L:
                 if time.time() > stop: return got, pos
-                if R & used: continue
-                key = (level, tuple(hinge[e] for e in s.redges(R)), min(R)); 
+                R = L.pop()
+                if R & used and len(R) < len(T.F): continue
+                key = hash((stack, level, tuple(hinge[e] for e in s.redges(R)), min(R)))
                 if key in s.fine: continue
-                cd = [x for x in cond if x[0] in R and x[1] in R]; tr = sorted(R); ok, c = opens(T, tr, pos, conds=cd)
-                if ok: s.fine.add(key); s.u = c; continue
-                _, c = opens(T, tr, pos, core=True, conds=cd); S = shrink(T, connect(T, c, R), hinge, s.rnd); _, tree, _ = unfold(T, hinge, S)
-                got.append((len(S), s.forbid(tree))); used |= S; s.level[level] = s.level.get(level, 0) + 1
-            if got: break
+                cd = [x for x in al if x[0] in R and x[1] in R and x[0] not in used and x[1] not in used]; tr = sorted(R); ok, c = opens(T, tr, pos, conds=cd, tries=3 if used & R else 60)
+                if ok is None: continue       # only a search for further contradictions: not needed
+                if ok:
+                    if not used & R: s.fine.add(key); s.u = c
+                    continue
+                ok, c = opens(T, tr, pos, core=True, conds=cd, tries=3 if used & R else 60)
+                if ok is None: continue
+                S = connect(T, c, R); S = shrink(T, S, hinge, s.rnd, stack) if len(S) <= (100 if stack else 45) else S; _, tree, _ = unfold(T, hinge, S)
+                if len(S) > 30: s.big += 1; t0 = s.rnd.choice(sorted(S)); W = {t0}; [W.update({x for t in W for x in nbr(T, t)}) for _ in range(3)]; s.bad = (s.bad or set()) | W      # no small cause: change something in it
+                else: s.bad = (s.bad or set()) | S | s.also(tree, hinge)
+                n = f"{'s' if stack else 'f'}{level}"; got.append((len(S), s.forbid(tree))); used |= S; s.level[n] = s.level.get(n, 0) + 1
+                if len(R) == len(T.F) and len(got) < 8: L.append(R)          # the whole sheet: look for more contradictions away from this one
+            if got: s.stall = s.stall + 1 if level == len(s.regions()) - 1 else s.stall; break
         return got, pos
+    def also(s, tree, hinge):
+        """triangles of all other places where this folding contains the pattern"""
+        on = {s.T.var(e, ty) for e, ty in hinge.items()}; out = set(); inv = list(s.T.inner)
+        for c in places(s.T, tree):
+            if all(-x in on for x in c): out |= {tuple(sorted((*inv[(-x - 1) // 4], t))) for x in c for t in s.T.on[inv[(-x - 1) // 4]]}
+        return out
     def redges(s, R):
         if R not in s.re: c = {}; [c.__setitem__(e, c.get(e, 0) + 1) for f in R for e in ((f[0], f[1]), (f[0], f[2]), (f[1], f[2]))]; s.re[R] = sorted(e for e in c if c[e] == 2)
         return s.re[R]
@@ -222,18 +317,22 @@ def pool(G, tag, sent, seen):
 
 if __name__ == "__main__":
     rings, sec, seed = int(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]); t0 = time.time(); G = Learn(rings, seed); T = G.T; r = 0; tag = f"r{rings}_s{seed}"; f = f"runs/learn_{tag}"; last = 0
-    G.fine, G.re, G.level, G.maxlen, G.sat_phase, seen, found = set(), {}, {}, 60, True, set(), 0; sent, n = pool(G, tag, 0, seen); tp = time.time()
-    print(f"rings {rings}: {len(T.F)} triangles, {len(T.inner)} hinges, {len(T.cyc)} stars, {n} patterns loaded, {len(G.clauses)} clauses, t {time.time() - t0:.0f}", flush=True); ts = tc = 0
+    G.fine, G.re, G.level, G.maxlen, seen, found = set(), {}, {}, 60, set(), 0; sent, n = pool(G, tag, 0, seen); tp = time.time()
+    print(f"rings {rings}: {len(T.F)} triangles, {len(T.inner)} hinges, {len(T.cyc)} stars, {n} patterns loaded, t {time.time() - t0:.0f}", flush=True); ts = tc = 0
+    for p in sys.argv[4:]:
+        if p.endswith(".npz"):
+            X = np.rint(np.load(p)["X0"] * 2 ** .5).astype(int); G.prev = {e: int(((X[t[0]] - X[t[1]]) ** 2).sum()) // 2 for e, t in T.on.items() if len(t) == 2 and max(*e, *t) < len(X)}
+    if not G.prev: G.prev = {e: G.rnd.randrange(4) for e in T.inner}
     while time.time() - t0 < sec:
-        q = time.time(); h = G.model(); ts += time.time() - q; r += 1
+        q = time.time(); old = G.prev; h = G.propose(); ts += time.time() - q; r += 1
         if h is None: print(f"EXHAUSTED: no folding with {rings} rings opens to first order; {len(G.pat)} patterns, round {r}, t {time.time() - t0:.0f}", flush=True); break
-        q = time.time(); got, pos = G.check(h, t0 + sec); tc += time.time() - q
+        ch = sum(h[e] != old.get(e) for e in h); q = time.time(); got, pos = G.check(h, t0 + sec); tc += time.time() - q
         if not got and time.time() - t0 < sec:
-            m, u = G.u; q = lambda x: (lambda y: y.numerator_as_long() / y.denominator_as_long())(m.eval(x, model_completion=True)); n = T.D.n; found += 1
+            n = T.D.n; found += 1
             if found == 1: print(f"FOUND a folding with {rings} rings that opens to first order; {len(G.pat)} patterns, round {r}, t {time.time() - t0:.0f}", flush=True)
-            if found <= 20: np.savez(f"{f}_f{found}.npz", X0=np.array([pos[v] for v in range(n)]) / 2 ** .5, U=np.array([[q(x) for x in u[v]] for v in range(n)]))
+            if found <= 20: np.savez(f"{f}_f{found}.npz", X0=np.array([pos[v] for v in range(n)]) / 2 ** .5, U=np.array([G.u[v] for v in range(n)]))
             G.sat.add_clause([-T.var(e, ty) for e, ty in h.items()])
             if "first" in sys.argv: break
         if time.time() - tp > 15: tp = time.time(); sent, n = pool(G, tag, sent, seen)
-        if time.time() - last > 30: last = time.time(); print(f"  round {r}: new sizes {sorted(x[0] for x in got)[:10]}, patterns {len(G.pat)}, clauses {len(G.clauses)}, found {found}, levels {G.level}, sat {ts:.0f}s check {tc:.0f}s, t {time.time() - t0:.0f}", flush=True)
+        if time.time() - last > 30: last = time.time(); print(f"  round {r}: changed {ch} of {len(h)}, new sizes {sorted(x[0] for x in got)[:10]}, patterns {len(G.pat)}, in use {G.act} as {G.nc} clauses, found {found}, levels {G.level}, wide {G.wide}, big {G.big}, sat {ts:.0f}s check {tc:.0f}s, t {time.time() - t0:.0f}", flush=True)
     pool(G, tag, sent, seen); print("patterns", len(G.pat), "found", found, "end t %.0f" % (time.time() - t0), flush=True)

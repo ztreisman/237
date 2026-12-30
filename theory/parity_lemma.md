@@ -229,6 +229,62 @@ lies an embedding with exact unit edges, every vertex within 0.1 of the folding;
 (`experiments/fold_open.py`, `examples/folding.html`). So this family has no bound at 4 rings; deeper cases are open. No conflict with
 section 7: that theorem concerns two copies of one patch and open hinges only.
 
+**What blocks five rings is layer order (COMPUTER SEARCH).** In a random sample of 1200 learned patterns, 84% cannot open because of
+one rule alone: triangles folded exactly onto each other must be stacked, and the above/below choices contradict each other around a closed strip.
+In six 5-ring foldings that failed only as a whole, 4 to 8 stacked triangles carried the contradiction. That rule is exact, unlike the
+common-edge rule. No 5-ring folding was found and none was excluded.
+
+**First order to real.** Of eight independent 4-ring foldings, six are now embeddings with exact edges; the other two start free of
+crossings but ran out of time. The roomiest opening with the same layer order (`experiments/roomier.py`) is the start that works.
+
+## 10. Does it have to be a lattice?
+
+**Embeddings do not drift towards the lattice (MEASURED).** In the 7-ring embedding 18% of the hinges are within 5 degrees of a lattice angle
+(0, 70.5, 109.5, 180); uniformly random angles would give 17%. For 5 and 6 rings it is 16% and 15%, for eight 3- and 4-ring patches from the search for stackable ones
+19-23%. So a proof cannot start by showing that sheets are locally close to the lattice.
+
+**What the lattice is used for (PROVED).** Section 7 uses only that there are finitely many patch shapes. Let A be any finite set of
+fold angles. Only finitely many k-ring patches have all angles in A. If for each of them no two disjoint copies lie within some distance of it,
+then there are e > 0 and N such that no D_n with n > N embeds with all fold angles within e of A.
+Proof. As the corollary in section 7: patches are exponentially many; shapes, positions and rotations up to a small error are O(n^6) many. QED
+By compactness every angle is near some finite set, so the lattice is not a restriction in itself. The restriction is the margin: e must
+beat the distance at which copies are excluded, and that distance is 0 for patches that do stack (they exist at 4 rings, section 5) and is
+not controlled at shut hinges.
+
+**Symmetric surfaces (PROVED).** Let G be a group of symmetries of the {3,7} tiling that is not virtually solvable, acting on an embedded
+whole {3,7} through isometries r(g) of space. Then r(G) is not discrete.
+Proof. A discrete group of isometries of space is virtually abelian (Bieberbach). Then r is not injective, so some g other than 1 has
+r(g) = 1. It moves some vertex v, and v and gv have the same position. QED
+This covers the triply periodic {3,7} surfaces: they are embedded only as quotients, never as the simply connected tiling. Together with
+the solvability remark in section 8 it is the algebraic incompatibility: hyperbolic symmetry does not fit in a discrete Euclidean group,
+lattice or not. Groups r(G) with dense rotations are not excluded.
+
+**Layers of constant width are impossible (PROVED).** Suppose the vertices of an embedded D_n are labelled by a place (m possible places) and a height,
+different vertices having different labels, and that along every edge the height changes by h -> h + c or h -> -h + c with c or -c from a
+fixed list of k numbers. Then V_n <= 2m (2n+1)^k.
+Proof. After at most n steps from the centre the height is +-h_0 plus a sum of a_i c_i with integers |a_i| <= n. QED
+With k fixed and m polynomial in n this bounds n, for any target, lattice or not. So in a deep layered folding the spacing between sheets
+has to change along the sheet by more and more different amounts. This agrees with section 6, where gaps must grow outwards.
+
+**Whole tilings in a bounded region (SKETCH).** Suppose the whole {3,7} were embedded in a bounded region, hinges bounded away from 0. Its
+closure is a compact family of disjoint {3,7} sheets. Take a stationary measure for the random walk along sheets; the measure of the gap between two
+nearby sheets is then a positive harmonic function along the walk.
+- If it is constant, layers have constant width in this measure, and the previous argument applies.
+- If not, gaps should shrink along almost every path. A path that returns close to its start then maps a stack of sheets into itself, which gives a
+  sheet with a closed loop that does not bound in the sheet. But every sheet is a plane.
+Gaps in the proof: neighbouring sheets can separate (the measure does not see the empty space between them), and returns must be shown for
+contracting paths. In an unbounded region a third problem appears: the returning path may come back shifted, which gives a sheet with
+a translation symmetry instead of a contradiction.
+
+**A target that is not a lattice: the icosahedron (COMPUTER SEARCH, first order, `experiments/ico_fold.py`).** A corner of the icosahedron has five triangles, so
+a star goes round once and has exactly one pleat (two consecutive shut hinges). Such a star opens. Results:
+- 2 rings: 189 foldings survive after one forbidden 4-triangle pattern; 72 were tested and all open.
+- **3 rings: none opens.** The search is exhausted with 3 to 6 patterns, all pure layer-order contradictions, for six slightly irregular icosahedra. 40824
+  foldings survive the 4-triangle pattern; 111 random ones, tested directly without learned patterns, all fail.
+Coordinates are rounded to integers, so each run is exact for an irregular icosahedron near the regular one, not for the regular one itself.
+So layer order gives finite bounds away from the lattice too: 0 rings on a tetrahedron, 2 on an icosahedron, at least 4 on the lattice.
+The lattice is the roomiest target tried, which is why it is the hard case; the obstruction itself needs no lattice.
+
 ## 9. Evidence from the seven-ring embedding (`stack.py measure data/vertex_r7.npy K`)
 
 | patch | can be strictly stacked |

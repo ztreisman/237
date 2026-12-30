@@ -175,30 +175,65 @@ class Learn:
         if not s.sat.solve(): return None
         m = s.sat.get_model(); return {e: next(ty for ty in range(4) if m[4 * k + ty] > 0) for e, k in s.T.inner.items()}
     sat_phase = False
+    def regions(s):
+        """patches to test, small first: pairs of neighbouring stars, then 2-ring and 3-ring disks around every vertex, then everything"""
+        if hasattr(s, "reg"): return s.reg
+        T = s.T; at = {}; [at.setdefault(v, set()).add(f) for f in T.F for v in f]; grow = lambda R: set().union(*(at[v] for f in R for v in f if v in T.cyc)); n = {}
+        one = [frozenset(at[a] | at[b]) for a, b in T.inner if a in T.cyc and b in T.cyc]; d1 = {v: at[v] for v in T.cyc}; s.reg = [one]; R = d1
+        for r in range(2, max(3, int(max(T.D.ring)))):
+            R = {v: grow(R[v]) for v in R}; L = sorted(set(map(frozenset, R.values())), key=len); s.reg.append([x for x in L if not any(x < y for y in L)] if len(L) < 700 else L)
+        if s.reg[-1] != [frozenset(T.F)]: s.reg.append([frozenset(T.F)])
+        return s.reg
     def check(s, hinge, stop):
-        """learn patterns from this folding; [] if it opens as a whole"""
-        T = s.T; got = []; left = set(T.F); pos, _, ok = unfold(T, hinge, T.F); assert ok
+        """learn patterns from this folding; [] if it opens as a whole. Larger patches are tested only when all smaller ones open."""
+        T = s.T; got = []; pos, _, ok = unfold(T, hinge, T.F); assert ok
         assert all(sum(x * x for x in sub(pos[a], pos[b])) == 2 for a, b in T.on)
         cond = conditions(T, sorted(T.F), pos)
-        while time.time() < stop:
-            tr = sorted(left); ok, c = opens(T, tr, pos, core=True, conds=[x for x in cond if x[0] in left and x[1] in left])
-            if ok:
-                if not got: s.u = c
-                break
-            S = shrink(T, connect(T, c, set(T.F)), hinge, s.rnd); _, tree, _ = unfold(T, hinge, S); got.append((len(S), s.forbid(tree))); left -= S
+        for level, L in enumerate(s.regions()):
+            L = list(L); s.rnd.shuffle(L); used = set()
+            for R in L:
+                if time.time() > stop: return got, pos
+                if R & used: continue
+                key = (level, tuple(hinge[e] for e in s.redges(R)), min(R)); 
+                if key in s.fine: continue
+                cd = [x for x in cond if x[0] in R and x[1] in R]; tr = sorted(R); ok, c = opens(T, tr, pos, conds=cd)
+                if ok: s.fine.add(key); s.u = c; continue
+                _, c = opens(T, tr, pos, core=True, conds=cd); S = shrink(T, connect(T, c, R), hinge, s.rnd); _, tree, _ = unfold(T, hinge, S)
+                got.append((len(S), s.forbid(tree))); used |= S; s.level[level] = s.level.get(level, 0) + 1
+            if got: break
         return got, pos
+    def redges(s, R):
+        if R not in s.re: c = {}; [c.__setitem__(e, c.get(e, 0) + 1) for f in R for e in ((f[0], f[1]), (f[0], f[2]), (f[1], f[2]))]; s.re[R] = sorted(e for e in c if c[e] == 2)
+        return s.re[R]
+
+def pool(G, tag, sent, seen):
+    """share patterns between processes through files in runs/pool"""
+    os.makedirs("runs/pool", exist_ok=True)
+    if len(G.pat) > sent:
+        f = f"runs/pool/{tag}_{sent}.json"; json.dump(G.pat[sent:], open(f + ".tmp", "w")); os.replace(f + ".tmp", f); seen.add(os.path.basename(f))
+    n = 0
+    for f in sorted(os.listdir("runs/pool")):
+        if f.endswith(".json") and f not in seen:
+            seen.add(f)
+            for tree in json.load(open("runs/pool/" + f)):
+                tree = [tuple(x) for x in tree]
+                if len(tree) <= G.maxlen: n += G.forbid(tree) > 0
+    return len(G.pat), n
 
 if __name__ == "__main__":
-    rings, sec, seed = int(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]); t0 = time.time(); G = Learn(rings, seed); T = G.T; r = 0; f = f"runs/learn_r{rings}_s{seed}"; last = 0
-    for p in sys.argv[4:]:
-        for tree in json.load(open(p)): G.forbid([tuple(x) for x in tree])
-    n0 = len(G.pat); print(f"rings {rings}: {len(T.F)} triangles, {len(T.inner)} hinges, {len(T.cyc)} stars, {len(words())} star words, {n0} patterns loaded, {len(G.clauses)} clauses, t {time.time() - t0:.0f}", flush=True)
+    rings, sec, seed = int(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]); t0 = time.time(); G = Learn(rings, seed); T = G.T; r = 0; tag = f"r{rings}_s{seed}"; f = f"runs/learn_{tag}"; last = 0
+    G.fine, G.re, G.level, G.maxlen, G.sat_phase, seen, found = set(), {}, {}, 60, True, set(), 0; sent, n = pool(G, tag, 0, seen); tp = time.time()
+    print(f"rings {rings}: {len(T.F)} triangles, {len(T.inner)} hinges, {len(T.cyc)} stars, {n} patterns loaded, {len(G.clauses)} clauses, t {time.time() - t0:.0f}", flush=True); ts = tc = 0
     while time.time() - t0 < sec:
-        h = G.model(); r += 1
+        q = time.time(); h = G.model(); ts += time.time() - q; r += 1
         if h is None: print(f"EXHAUSTED: no folding with {rings} rings opens to first order; {len(G.pat)} patterns, round {r}, t {time.time() - t0:.0f}", flush=True); break
-        got, pos = G.check(h, t0 + sec)
+        q = time.time(); got, pos = G.check(h, t0 + sec); tc += time.time() - q
         if not got and time.time() - t0 < sec:
-            m, u = G.u; q = lambda x: (lambda y: y.numerator_as_long() / y.denominator_as_long())(m.eval(x, model_completion=True)); n = T.D.n
-            np.savez(f + "_found.npz", X0=np.array([pos[v] for v in range(n)]) / 2 ** .5, U=np.array([[q(x) for x in u[v]] for v in range(n)])); print(f"FOUND a folding with {rings} rings that opens to first order; {len(G.pat)} patterns, round {r}, t {time.time() - t0:.0f}", flush=True); break
-        if time.time() - last > 20: last = time.time(); print(f"  round {r}: {len(got)} new patterns, sizes {sorted(x[0] for x in got)[:12]}, total {len(G.pat)}, clauses {len(G.clauses)}, t {time.time() - t0:.0f}", flush=True)
-    json.dump(G.pat, open(f + "_pat.json", "w")); print("patterns", len(G.pat), "end t %.0f" % (time.time() - t0), flush=True)
+            m, u = G.u; q = lambda x: (lambda y: y.numerator_as_long() / y.denominator_as_long())(m.eval(x, model_completion=True)); n = T.D.n; found += 1
+            if found == 1: print(f"FOUND a folding with {rings} rings that opens to first order; {len(G.pat)} patterns, round {r}, t {time.time() - t0:.0f}", flush=True)
+            if found <= 20: np.savez(f"{f}_f{found}.npz", X0=np.array([pos[v] for v in range(n)]) / 2 ** .5, U=np.array([[q(x) for x in u[v]] for v in range(n)]))
+            G.sat.add_clause([-T.var(e, ty) for e, ty in h.items()])
+            if "first" in sys.argv: break
+        if time.time() - tp > 15: tp = time.time(); sent, n = pool(G, tag, sent, seen)
+        if time.time() - last > 30: last = time.time(); print(f"  round {r}: new sizes {sorted(x[0] for x in got)[:10]}, patterns {len(G.pat)}, clauses {len(G.clauses)}, found {found}, levels {G.level}, sat {ts:.0f}s check {tc:.0f}s, t {time.time() - t0:.0f}", flush=True)
+    pool(G, tag, sent, seen); print("patterns", len(G.pat), "found", found, "end t %.0f" % (time.time() - t0), flush=True)

@@ -210,6 +210,25 @@ using 35 to 59 lattice points for 85 vertices.
 - The question for this family needs no second copy: how many rings can be folded near the lattice? If the search is exhausted at some
   depth, the family has a finite bound. If depth is unlimited, the conjecture is false. OPEN.
 
+**The algebra of a folding (PROVED unless marked).** Write the 12 lattice directions as e_i - e_j, i != j in {1,2,3,4}. Each lattice triangle
+is a face of exactly one tetrahedron, which points up (corners x + e_i) or down (corners x - e_i).
+- *No symmetric folding.* Every orientation-preserving symmetry of the whole tiling is in the (2,3,7) group, which is perfect. The 48 symmetries of the
+  lattice directions form a solvable group, so any homomorphism from the first to the second is trivial. Hence no folding of the whole
+  tiling is equivariant for the full group with a non-trivial action. The choices must differ from star to star.
+- *Hinges.* A folding is a choice of one of four types per hinge: shut or tetra (70.5 degrees) between triangles of the same kind,
+  octa (109.5 degrees) or flat between an up and a down triangle. Neighbouring triangles of one kind lie on the same tetrahedron.
+- *Regions (COMPUTER PROOF, first order, `experiments/updown.py`).* All 22 star types that can open have at least two up and two down
+  triangles. So a region of one kind has no interior vertex: if simply connected, it is a tree of triangles, folded onto one tetrahedron.
+
+**Learning forbidden patterns (`experiments/lattice_learn.py`).** The SAT solver proposes hinge types, each star one of the 22. Any
+connected set of triangles that cannot open is shrunk to a minimal one, and that pattern is forbidden everywhere in the tiling. If the
+patterns ever exclude all foldings with n rings, no folding of that depth opens to first order. OPEN; first-order caveats as above.
+
+**Four rings fold (EXAMPLE, checked).** `experiments/data/fold_r4.npz`: 232 vertices on 118 lattice points, 315 triangles on 229. Near it
+lies an embedding with exact unit edges, every vertex within 0.1 of the folding; the contact solver opens it to a gap of 0.45
+(`experiments/fold_open.py`, `examples/folding.html`). So this family has no bound at 4 rings; deeper cases are open. No conflict with
+section 7: that theorem concerns two copies of one patch and open hinges only.
+
 ## 9. Evidence from the seven-ring embedding (`stack.py measure data/vertex_r7.npy K`)
 
 | patch | can be strictly stacked |

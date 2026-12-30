@@ -1,6 +1,6 @@
 # 237
 
-A question: What's the largest piece of the densest hyperbolic tiling (the {3,7} pattern, where seven equilateral triangles meet at every vertex) that can be built rigidly in 3D without self-intersection? The conjecture is that there is a finite maximum number of rings. At least **7 rings** embed, by a computer-assisted proof; no upper bound has been proved. The tiling is also a concrete example of a computationally accessible structure that encodes a hierarchical, exponentially-growing tree in a low-dimensional embedding. This makes the question of *learning* its embeddings (see "Learned embedding experiments" below), not just constructing them, worth asking.
+A question: What's the largest piece of the densest hyperbolic tiling (the {3,7} pattern, where seven equilateral triangles meet at every vertex) that can be built rigidly in 3D without self-intersection? The conjecture is that there is a finite maximum, and that it is at most **10 rings**. At least **7 rings** embed, by a computer-assisted proof; no upper bound has been proved. The tiling is also a concrete example of a computationally accessible structure that encodes a hierarchical, exponentially-growing tree in a low-dimensional embedding. This makes the question of *learning* its embeddings (see "Learned embedding experiments" below), not just constructing them, worth asking.
 
 ## Background
 
@@ -32,7 +32,7 @@ The central question is: what is the maximum number of rings of equilateral tria
 
 The older 500-trial library (`python/build_library.py`) should not be used as evidence about the maximum. Its collision test skipped triangles that share a vertex, so its ring-5 meshes are not reliable embeddings, and its relaxer kept non-adjacent vertices at least 1 apart, which all but rules out ring 6. The R⁴ surface estimate below was calibrated to that library and needs to be redone.
 
-The goal is a proof that some finite N exists. The ideas under development are:
+The conjecture is N ≤ 10. The first goal is a proof that some finite N exists. The ideas under development are:
 
 - Physical realization with ε-thick tiles, where the volume constraint becomes active
 - A **snapping** mechanism: when two vertices come within ε with compatible edge directions, they merge, inheriting all edges from both — potentially triggering a cascade of further snaps. This is to deal with potential embeddings with near-foliated regions.

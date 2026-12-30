@@ -28,7 +28,7 @@ With these commands all 7 seeds embed: rings 1-6 in about 2 minutes, ring 7 in 2
 gaps are 0.1 and 0.05. `data/vertex_r7.npy` came from an earlier run of the same solver;
 `data/vertex_r6_wide.npy` has a gap of 0.2.
 
-`data/vertex_r6.npy`, which `ring6_viewer.html` shows, has a gap of only 7e-4. It was made before a setup error
+`data/vertex_r6.npy` has a gap of only 7e-4. It was made before a setup error
 was fixed: `ipctk` got reference positions with very long edges, which switched off almost all edge-edge
 repulsion (see `rest_positions` in `barrier.py`). It is still a valid, certified embedding, but its small gap and the
 low success rate at that time (1 of 7 seeds) say nothing about the geometry.

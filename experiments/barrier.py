@@ -51,9 +51,10 @@ def rest_positions(D):
 
 
 class Solver:
-    def __init__(self, D, dhat, kappa, weight=None):
+    def __init__(self, D, dhat, kappa, weight=None, rest=None):
         self.D, self.dhat, self.kappa = D, dhat, kappa
         self.w = np.ones(len(D.E)) if weight is None else weight     # spring stiffness per edge
+        self.rest = np.ones(len(D.E)) if rest is None else rest      # wanted length per edge
         self.mesh = ipctk.CollisionMesh(rest_positions(D), D.E, D.F)
         E = D.E; r = np.arange(3)
         a, b = 3 * E[:, :1] + r, 3 * E[:, 1:] + r
@@ -66,7 +67,7 @@ class Solver:
 
     def energy(self, X):
         d = X[self.D.E[:, 0]] - X[self.D.E[:, 1]]; l = np.linalg.norm(d, axis=1)
-        return .5 * (self.w * (l - 1) ** 2).sum() + ipctk.BarrierPotential(self.dhat, self.kappa)(self.coll(X), self.mesh, X)
+        return .5 * (self.w * (l - self.rest) ** 2).sum() + ipctk.BarrierPotential(self.dhat, self.kappa)(self.coll(X), self.mesh, X)
 
     def safe_radius(self, X, q=.3):
         """Per-vertex distance that is always safe to move: a pair of features at distance d cannot touch while
@@ -91,13 +92,13 @@ class Solver:
         for it in range(max_it):
             if time.time() > t_end: return X, it, "time"
             d = X[E[:, 0]] - X[E[:, 1]]; l = np.linalg.norm(d, axis=1); u = d / l[:, None]
-            if abs(l - 1).max() < exact: return X, it, "exact"
+            if abs(l - self.rest)[self.w > 0].max() < exact: return X, it, "exact"
             if save and time.time() > saved + 300:
                 np.save(save, X); saved = time.time()
-                print(time.strftime("%H:%M"), save, "dhat", self.dhat, "it", it, "energy %.4g worst edge error %.2g" % (e0, abs(l - 1).max()), flush=True)
-            g = np.zeros((n, 3)); f = (self.w * (l - 1))[:, None] * u
+                print(time.strftime("%H:%M"), save, "dhat", self.dhat, "it", it, "energy %.4g worst edge error %.2g" % (e0, abs(l - self.rest)[self.w > 0].max()), flush=True)
+            g = np.zeros((n, 3)); f = (self.w * (l - self.rest))[:, None] * u
             np.add.at(g, E[:, 0], f); np.add.at(g, E[:, 1], -f)
-            c = np.maximum(0, 1 - 1 / l); uu = u[:, :, None] * u[:, None, :]
+            c = np.maximum(0, 1 - self.rest / l); uu = u[:, :, None] * u[:, None, :]
             h = (self.w[:, None, None] * (uu * (1 - c)[:, None, None] + c[:, None, None] * np.eye(3))).ravel()
             H = sp.csc_matrix((np.concatenate([h, h, -h, -h]), (self.I, self.J)), shape=(3 * n, 3 * n))
             cs = self.coll(X); B = ipctk.BarrierPotential(self.dhat, self.kappa)

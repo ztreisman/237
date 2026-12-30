@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Six rings of {3,7}</title>
-<meta name="claude:search" content="Interactive 3D model of six rings of the {3,7} triangle tiling, seven unit equilateral triangles at each vertex, folded into space without crossing itself. Drag to rotate, scroll to zoom, peel off rings with a slider and slice into the surface. Coloured by ring from pale yellow to blue. A hyperbolic surface, polyhedron or mesh viewer.">
+<title>Seven rings of {3,7}</title>
+<meta name="claude:search" content="Interactive 3D model of seven rings of the {3,7} triangle tiling, seven unit equilateral triangles at each vertex, folded into space without crossing itself. Drag to rotate, scroll to zoom, peel off rings with a slider and slice into the surface. Coloured by ring from pale yellow through blue to green. A hyperbolic surface, polyhedron or mesh viewer.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#15111d);--ink:light-dark(#1c1626,#f4eff9);--soft:light-dark(#5b5367,#b7aec4);--line:light-dark(#d9d3e0,#3d354a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -29,35 +29,36 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 </style>
 </head>
 <body>
-<header><h1>Six rings of {3,7}</h1><p id="count" aria-live="polite"></p></header>
+<header><h1>Seven rings of {3,7}</h1><p id="count" aria-live="polite"></p></header>
 <canvas id="c" aria-label="3D model of the surface. Drag or use the arrow keys to rotate, scroll or press plus and minus to zoom."></canvas>
 <footer>
-  <label class="f" for="peel">Rings shown<output id="peelv"></output><input type="range" id="peel" min="1" max="6" value="6"></label>
+  <label class="f" for="peel">Rings shown<output id="peelv"></output><input type="range" id="peel" min="1" max="7" value="7"></label>
   <label class="f" for="slice">Slice from front<output id="slicev"></output><input type="range" id="slice" min="0" max="100" value="0"></label>
   <div class="k" id="rings" role="group" aria-label="Show or hide each ring"></div>
   <div class="k"><button id="edges">Hide edges</button><button id="spin">Stop turning</button><button id="reset">Reset</button></div>
 </footer>
-<script src="ring6_data.js"></script>
+<script src="largest_data.js"></script>
 <script src="surface.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const hex = ['#fff3b0', '#fff3b0', '#f9c74f', '#f3722c', '#d1495b', '#7b4fa3', '#2f6db5'];
+const hex = ['#fff3b0', '#fff3b0', '#f9c74f', '#f3722c', '#d1495b', '#7b4fa3', '#2f6db5', '#2a9d8f'];
 const colors = hex.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
-let shown = Array(7).fill(true), spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches, dirty = true, last = 0;
+let shown = Array(SURFACE.rings + 1).fill(true), spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches, dirty = true, last = 0;
 let view;
+const reach = Math.sqrt(SURFACE.pos.reduce((m, _, i, p) => i % 3 ? m : Math.max(m, p[i] ** 2 + p[i + 1] ** 2 + p[i + 2] ** 2), 0));
 try { view = new SurfaceView($('c'), colors); }
 catch (e) { $('count').textContent = 'The model could not be drawn: ' + e.message; throw e; }
 const start = () => { view.rot = [1, 0, 0, 0, 0, 1, 0, -1, 0]; view.turn(-.15, .3); view.zoom = 1; };
 view.changed = () => dirty = true;
 view.touched = () => spin(false);
-$('rings').innerHTML = [1, 2, 3, 4, 5, 6].map(k => `<button class="r${k > 3 ? ' w' : ''}" style="--c:${hex[k]}" data-k="${k}" aria-label="Ring ${k}">${k}</button>`).join('');
+$('rings').innerHTML = Array.from({length: SURFACE.rings}, (_, i) => i + 1).map(k => `<button class="r${k > 3 ? ' w' : ''}" style="--c:${hex[k]}" data-k="${k}" aria-label="Ring ${k}">${k}</button>`).join('');
 function update() {
   view.setShown(shown);
   const v = new Set(); for (const f of view.list) for (let i = 0; i < 3; i++) v.add(SURFACE.faces[3 * f + i]);
   $('count').textContent = `${view.list.length.toLocaleString()} unit triangles, ${v.size.toLocaleString()} vertices, no crossings`;
   document.querySelectorAll('.r').forEach(b => b.setAttribute('aria-pressed', shown[b.dataset.k]));
-  let n = 0; while (n < 6 && shown[n + 1]) n++;
+  let n = 0; while (n < SURFACE.rings && shown[n + 1]) n++;
   const plain = shown.slice(n + 1).every(x => !x);
   if (plain && n) $('peel').value = n;
   $('peelv').textContent = plain ? (n ? n === 1 ? 'ring 1' : '1 to ' + n : 'none') : 'custom';
@@ -65,7 +66,7 @@ function update() {
 }
 function slice() {
   const s = +$('slice').value;
-  view.cut = s ? 5.9 - s / 100 * 11.8 : 1e3; $('slicev').textContent = s ? s + '%' : 'whole'; dirty = true;
+  view.cut = s ? reach * (1 - s / 50) : 1e3; $('slicev').textContent = s ? s + '%' : 'whole'; dirty = true;
 }
 function spin(on) { spinning = on; $('spin').textContent = on ? 'Stop turning' : 'Turn'; }
 $('peel').oninput = e => { shown = shown.map((_, k) => k <= +e.target.value); update(); };

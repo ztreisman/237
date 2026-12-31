@@ -39,6 +39,24 @@ def existence(P, E):
     return ok, dict(residual=g, B_norm=nB, defect=defect, q=q, tau=nB * rho * (1 + 1e-9))
 
 
+def fine(Q, chunk=4000):
+    """Q: many small point sets (N, m, 3). For each a direction n and min(Q.n)/|n|, by trying the point nearest to 0 on the line or plane through every
+    1, 2 or 3 of the points; the best n is always among these. Extended precision for n only; any n is a valid choice, the margin is what counts"""
+    from itertools import combinations
+    out = []
+    for c in range(0, len(Q), chunk):
+        q = Q[c:c + chunk].astype(np.longdouble); best = np.full(len(q), -np.inf); m = q.shape[1]
+        for k in (1, 2, 3):
+            for s in combinations(range(m), k):
+                a = q[:, s[0]]
+                if k == 1: n = a
+                elif k == 2: d = q[:, s[1]] - a; l = (d * d).sum(1); n = a - ((a * d).sum(1) / np.where(l > 0, l, 1))[:, None] * d
+                else: d = np.cross(q[:, s[1]] - a, q[:, s[2]] - a); l = (d * d).sum(1); n = ((a * d).sum(1) / np.where(l > 0, l, 1))[:, None] * d
+                l = np.sqrt((n * n).sum(1)); n = np.where(l[:, None] > 0, n / np.where(l > 0, l, 1)[:, None], 0).astype(float); g = np.where(l > 0, np.einsum("ijk,ik->ij", Q[c:c + chunk], n).min(1), -np.inf)
+                best = np.maximum(best, g)
+        out.append(best)
+    return np.concatenate(out) if out else np.zeros(0)
+
 def separation(P, F, tau):
     """smallest certified margin per kind of pair (<= 2 tau, or negative, means failure)"""
     nF = len(F); M = np.zeros((nF, len(P)), np.int32); M[np.arange(nF)[:, None], F] = 1
@@ -56,13 +74,18 @@ def separation(P, F, tau):
             l = np.linalg.norm(n, axis=1); n = np.where(l[:, None] > 1e-6, n / np.maximum(l, 1e-6)[:, None], 0)
             a, b = np.einsum("ijk,ik->ij", A, n), np.einsum("ijk,ik->ij", C, n)
             best[k] = np.maximum(best[k], np.maximum(a.min(1) - b.max(1), b.min(1) - a.max(1)))
+    k = np.nonzero(best < 1e-5)[0]                             # very close pairs: P_x - P_y is rounded once, which rnd covers
+    if len(k): best[k] = np.maximum(best[k], fine((T[i[k]][:, :, None] - T[j[k]][:, None]).reshape(len(k), 9, 3)))
     out["disjoint"] = (len(i), float(best.min() - rnd))
-    mg = []
+    mg, close = [], []
     for a, b in zip(I[s == 1], K[s == 1]):
         v = (set(F[a]) & set(F[b])).pop()
         Q = np.array([P[x] - P[v] for x in F[a] if x != v] + [P[v] - P[x] for x in F[b] if x != v])
         lam, _ = nnls(np.vstack([Q.T, 10 * np.ones(4)]), np.array([0, 0, 0, 10.])); n = lam @ Q
-        mg.append((Q @ n).min() / max(np.linalg.norm(n), 1e-12))
+        g = (Q @ n).min() / max(np.linalg.norm(n), 1e-12)
+        if g < 1e-5: close.append(Q)
+        else: mg.append(g)
+    mg += list(fine(np.array(close))) if close else []
     out["share vertex"] = (len(mg), float(min(mg) - rnd))
     mg = [np.linalg.norm(P[(set(F[a]) - set(F[b])).pop()] - P[(set(F[b]) - set(F[a])).pop()]) for a, b in zip(I[s == 2], K[s == 2])]
     out["share edge"] = (len(mg), float(min(mg) - rnd))
@@ -75,4 +98,4 @@ if __name__ == "__main__":
     for f in sys.argv[3:]:
         D, P = Disk(r, center), np.load(f)
         ok1, a = existence(P, D.E); ok2, b = separation(P, D.F, a["tau"])
-        print(f"{f.split('/')[-1]}: V={D.n} F={len(D.F)} CERTIFIED={bool(ok1 and ok2)}\n   existence {bool(ok1)}", {k: f"{v:.2e}" for k, v in a.items()}, f"\n   separation {bool(ok2)} (pairs, margin)", {k: (n, round(m, 4)) for k, (n, m) in b.items()}, flush=True)
+        print(f"{f.split('/')[-1]}: V={D.n} F={len(D.F)} CERTIFIED={bool(ok1 and ok2)}\n   existence {bool(ok1)}", {k: f"{v:.2e}" for k, v in a.items()}, f"\n   separation {bool(ok2)} (pairs, margin)", {k: (n, float(f"{m:.3g}")) for k, (n, m) in b.items()}, flush=True)

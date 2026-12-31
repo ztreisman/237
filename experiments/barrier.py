@@ -120,7 +120,7 @@ class Solver:
             else: return X, it, "stall"
             X, e0 = Y, e1; hist.append(e0)
             if trace: trace(X)
-            if len(hist) > window and hist[-window - 1] - e0 < tol * e0: return X, it, "converged"
+            if len(hist) > window and hist[-window - 1] - e0 <= tol * e0: return X, it, "converged"
         return X, max_it, "maxit"
 
 

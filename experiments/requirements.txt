@@ -3,3 +3,6 @@ scipy
 ipctk>=1.6
 python-sat
 pypardiso    # optional, but ring 7 is impractically slow without it
+z3-solver    # only for the lattice foldings (lattice_layer.py, lattice_learn.py, stack_facts.py, ...)
+highspy      # only for layer_order.py
+casadi       # only for side_by_side.py

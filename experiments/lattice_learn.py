@@ -151,6 +151,12 @@ def order(T, tris, pos, conds, nm, core):
                         seen.add(k); f = "(not (and %s))" % " ".join(sorted(c)); w.append("(assert (=> (and %s) %s))" % (" ".join(map(nm, sorted(k[1]))), f) if core else "(assert %s)" % f)
     return w
 HURRY = int(os.environ.get("HURRY", 0))       # give up on a folding after so many tries, to look for examples only
+def layers(T, tris, pos, conds):
+    """layer_order.py on large patches; None (then Yices takes over) if it is not installed or gives up"""
+    try: import layer_order
+    except ImportError: return None
+    r = layer_order.stack_order(sys.modules[__name__], T, tris, pos, conds, limit=LAYER_TIME, lazy=True); TIMES.append(r[0]); return r if r[0] is not None else None
+LAYER_TIME, TIMES = int(os.environ.get("LAYER_TIME", 120)), []
 YICES = os.environ.get("YICES") or shutil.which("yices-smt2")      # exact as well, and far faster than z3 on large patches
 SLOW = [3]
 def yices(w, names, vs, tris, lim, k):
@@ -342,14 +348,14 @@ class Learn:
                 if R & used and len(R) < len(T.F): continue
                 key = hash((COPIES, stack, level, tuple(hinge[e] for e in s.redges(R)), min(R)))
                 if key in s.fine: continue
-                cd = [x for x in al if x[0] in R and x[1] in R and x[0] not in used and x[1] not in used]; tr = sorted(R); ok, c = opens(T, tr, pos, conds=cd, tries=3 if used & R else HURRY or 60)
+                cd = [x for x in al if x[0] in R and x[1] in R and x[0] not in used and x[1] not in used]; tr = sorted(R); fast = layers(T, tr, pos, cd) if COPIES * len(R) > (250 if stack else 100) else None; ok, c = opens(T, tr, pos, conds=cd, tries=3 if used & R else HURRY or 60) if fast is None else fast
                 if ok is None:
                     if used & R or used: continue       # only a search for further contradictions: not needed
                     return s.skip(R, hinge), pos
                 if ok:
                     if not used & R: s.fine.add(key); s.u = c
                     continue
-                ok, c = opens(T, tr, pos, core=True, conds=cd, tries=3 if used & R else HURRY or 60)
+                ok, c = fast if fast is not None else opens(T, tr, pos, core=True, conds=cd, tries=3 if used & R else HURRY or 60)
                 if ok is None:
                     if used: continue
                     return s.skip(R, hinge), pos
@@ -411,5 +417,5 @@ if __name__ == "__main__":
             G.sat.add_clause([-T.var(e, ty) for e, ty in h.items()])
             if "first" in sys.argv: break
         if time.time() - tp > 15: tp = time.time(); sent, n = pool(G, tag, sent, seen)
-        if time.time() - last > 30: last = time.time(); print(f"  round {r}: changed {ch} of {len(h)}, new sizes {sorted(x[0] for x in got)[:10]}, patterns {len(G.pat)}, in use {G.act} as {G.nc} clauses, found {found}, levels {G.level}, wide {G.wide}, big {G.big}, skipped {G.skips}, sat {ts:.0f}s check {tc:.0f}s, t {time.time() - t0:.0f}", flush=True)
+        if time.time() - last > 30: last = time.time(); print(f"  round {r}: changed {ch} of {len(h)}, new sizes {sorted(x[0] for x in got)[:10]}, patterns {len(G.pat)}, in use {G.act} as {G.nc} clauses, found {found}, levels {G.level}, wide {G.wide}, big {G.big}, skipped {G.skips}, order solver {TIMES.count(True)}/{TIMES.count(False)}/{TIMES.count(None)}, sat {ts:.0f}s check {tc:.0f}s, t {time.time() - t0:.0f}", flush=True)
     pool(G, tag, sent, seen); print("patterns", len(G.pat), "found", found, "end t %.0f" % (time.time() - t0), flush=True)

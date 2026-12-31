@@ -17,7 +17,25 @@ Decides how many rings of {3,7} embed in R³ with unit equilateral triangles.
 | `render.py` | Renders a stored embedding, coloured by ring (also needs `pyvista`) |
 | `export_web.py` | Writes an embedding and its Poincaré-disk layout for the interactive pages. Run it without arguments after adding a larger `data/vertex_r<N>.npy`: the racing page then shows that one |
 | `growth.py` | Records every accepted state of one growth run and exports a crossing-checked selection for `../examples/growth.html` |
-| `data/` | Certified coordinates for rings 5, 6 and 7, integer FCC maps for rings 1–4 |
+| `data/` | Certified coordinates for rings 5, 6 and 7, integer FCC maps for rings 1–4, layered lattice foldings (`fold_r*.npz`), patterns that cannot open (`*_patterns.json`) |
+
+Scripts behind sections 13–16 of `../theory/parity_lemma.md`, on layered foldings and sheets side by side:
+
+| File | Purpose |
+|---|---|
+| `lattice_learn.py` | Searches for layered foldings onto the FCC lattice that open: SAT solver plus learned patterns that cannot open |
+| `lattice_closed.py`, `closed.py` | The same for foldings of the whole tiling that repeat, on closed surfaces with seven triangles at every vertex |
+| `layer_order.py` | Decides whether folded sheets have a layer order that opens them; "impossible" is checked in exact arithmetic |
+| `stack_facts.py` | The finite facts behind the bound for lattice foldings (37 rings), in exact arithmetic |
+| `fold_small.py`, `open_lp.py`, `fold_open.py` | Turn a folding into an exact sheet, widen its gaps, and open it all the way for `../examples/folding.html` |
+| `absorb.py` | Proves the inequality in two variables behind "the gap between two sheets grows at least by 2% per ring" |
+| `side_by_side.py` | Searches for extreme pairs of sheets side by side: the flow of the fold angles through a layer, and the growth of the gap |
+
+    python absorb.py                                     # a second
+    YICES=path/to/yices-smt2 python stack_facts.py       # a few minutes; without Yices it uses z3 and takes longer
+    python side_by_side.py flow 23 2 90 1                # largest flow found outside a straight line, two complete layers
+
+`stack_facts.py` reads the patterns from `data/`. Each of them is checked again there; the longer search that found them is not part of the repository.
 
     pip install -r requirements.txt
     python certify.py 7 vertex data/vertex_r7.npy        # about 3 minutes, several GB of memory

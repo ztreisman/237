@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Folded {3,7} sheets</title>
-<meta name="claude:search" content="Interactive 3D model of three or four rings of the {3,7} triangle tiling folded onto 35 or 118 points of the tetrahedron-octahedron lattice. A slider opens the folding into a surface that never crosses itself. Drag to rotate, scroll to zoom, colour by ring or by tetrahedron direction, slice into the layers. A layered origami, polyhedron or mesh viewer.">
+<meta name="claude:search" content="Interactive 3D models of one to five rings of the {3,7} triangle tiling folded onto the points of the tetrahedron-octahedron lattice, with several foldings for each number of rings. A slider opens a folding into a surface that never crosses itself. Drag to rotate, scroll to zoom, colour by ring or by tetrahedron direction, slice into the layers. A layered origami, polyhedron or mesh viewer.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#15111d);--ink:light-dark(#1c1626,#f4eff9);--soft:light-dark(#5b5367,#b7aec4);--line:light-dark(#d9d3e0,#3d354a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -23,76 +23,102 @@ footer{padding:12px 24px 18px;border-top:1px solid var(--line);display:flex;flex
 .f output{text-align:end;color:var(--soft)}
 input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:#d1495b;cursor:pointer}
 .k{display:flex;flex-wrap:wrap;gap:6px}
+.step{align-items:center;flex-wrap:nowrap}.step output{min-width:9.5em;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}.step button{font-size:22px;line-height:1}
 button{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:disabled,input:disabled{opacity:.4;cursor:default}
 @media(max-width:600px){header{padding:12px 16px 0}footer{padding:8px 16px 12px;gap:6px 16px}.f{flex-basis:130px}button{padding:0 9px}}
 </style>
 </head>
 <body>
-<header><h1 id="title">Three rings folded onto 35 points</h1><p id="note" aria-live="polite"></p></header>
+<header><h1 id="title">Folded {3,7} sheets</h1><p id="note" aria-live="polite"></p></header>
 <main id="stage"></main>
 <footer>
-  <div class="k" id="sheets" role="group" aria-label="Sheet"><button data-s="0">3 rings</button><button data-s="1">4 rings</button></div>
-  <label class="f" for="open">Open<output id="openv"></output><input type="range" id="open" min="0" max="1000" value="450"></label>
+  <div class="k" id="sheets" role="group" aria-label="Number of rings"></div>
+  <div class="k step" role="group" aria-label="Folding"><button id="prev" aria-label="Previous folding">&#8249;</button><output id="which" aria-live="polite"></output><button id="next" aria-label="Next folding">&#8250;</button></div>
+  <label class="f" for="open">Open<output id="openv"></output><input type="range" id="open" min="0" max="1000" value="600"></label>
   <label class="f" for="peel">Rings shown<output id="peelv"></output><input type="range" id="peel" min="1" max="3" value="3"></label>
   <label class="f" for="slice">Slice from front<output id="slicev"></output><input type="range" id="slice" min="0" max="100" value="0"></label>
   <div class="k" role="group" aria-label="Colour"><button id="byring" aria-pressed="true">Colour by ring</button><button id="byup" aria-pressed="false">Up / down tetrahedra</button></div>
   <div class="k"><button id="dots" aria-pressed="true">Lattice points</button><button id="spin">Stop turning</button><button id="reset">Reset</button></div>
 </footer>
 <script src="folding_data.js"></script>
-<script>let SURFACE = FOLDS[0];   // the sheet on show; surface.js reads it</script>
+<script>
+let SURFACE;                 // the sheet on show; surface.js reads it
+function unpack(S) {         // coordinates of all frames, see experiments/fold_open.py
+  if (S.frames) return S;
+  Object.assign(S, TILING[S.rings]);
+  const q = new Int16Array(Uint8Array.from(atob(S.data), c => c.charCodeAt(0)).buffer), n = q.length / S.scale.length, cur = new Float64Array(n);
+  S.frames = S.scale.map((s, k) => { for (let j = 0; j < n; j++) cur[j] += s * q[k * n + j]; return Array.from(cur); });
+  const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; for (const p of S.frames) for (let j = 0; j < n; j++) { lo[j % 3] = Math.min(lo[j % 3], p[j]); hi[j % 3] = Math.max(hi[j % 3], p[j]); }
+  for (const p of S.frames) for (let j = 0; j < n; j++) p[j] -= (lo[j % 3] + hi[j % 3]) / 2;      // the middle of the model is the middle of the picture
+  S.pos = S.frames[1]; delete S.data;
+  const top = S.gaps[S.gaps.length - 1]; S.at = S.gaps.map(g => Math.cbrt(g / top));       // where each frame sits on the slider
+  return S;
+}
+unpack(SURFACE = FOLDS[0]);
+</script>
 <script src="surface.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), word = ['', 'One', 'Two', 'Three', 'Four'];
-const ring = ['#fff3b0', '#fff3b0', '#f9c74f', '#f3722c', '#d1495b'].map(rgb), kind = ['#2f6db5', '#f9c74f'].map(rgb), dot = rgb('#2a9d8f');
+const $ = id => document.getElementById(id), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), word = ['', 'One ring', 'Two rings', 'Three rings', 'Four rings', 'Five rings', 'Six rings', 'Seven rings', 'Eight rings'];
+const ring = ['#fff3b0', '#fff3b0', '#f9c74f', '#f3722c', '#d1495b', '#8f2d56', '#5b3a8c', '#2f6db5', '#2a9d8f'].map(rgb), kind = ['#2f6db5', '#f9c74f'].map(rgb), dot = rgb('#2a9d8f');
 let spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches, dirty = true, then = 0, showDots = true, byUp = false, now, view;
-const sheets = [];           // one canvas and renderer per sheet, made when first shown
-function make(S) {
+const views = {}, seen = [], last = {};      // one canvas and renderer per number of rings, since sheets of the same size share their triangles
+const ringsOf = [...new Set(FOLDS.map(f => f.rings))], of = r => FOLDS.map((f, i) => i).filter(i => FOLDS[i].rings === r);
+function canvas(r) {
   const c = document.createElement('canvas'); c.setAttribute('aria-label', '3D model of the folded sheet. Drag or use the arrow keys to rotate, scroll or press plus and minus to zoom.'); $('stage').append(c);
+  const v = new SurfaceView(c, ring); v.changed = () => dirty = true; v.touched = () => spin(false); return {c, view: v};
+}
+function measure(S) {
   const at = new Map(), key = v => S.frames[0].slice(3 * v, 3 * v + 3).map(x => Math.round(x * 1e3)).join(), tris = new Set();
   for (let v = 0; v < S.pos.length / 3; v++) at.set(key(v), {p: S.frames[0].slice(3 * v, 3 * v + 3), n: (at.get(key(v))?.n ?? 0) + 1});
   for (let f = 0; f < S.faces.length; f += 3) tris.add([0, 1, 2].map(i => key(S.faces[f + i])).sort().join('|'));
   let far = 0; for (const p of S.frames) for (let i = 0; i < p.length; i += 3) far = Math.max(far, p[i] ** 2 + p[i + 1] ** 2 + p[i + 2] ** 2);
-  const v = new SurfaceView(c, ring); v.changed = () => dirty = true; v.touched = () => spin(false);
-  return {S, c, view: v, points: at.size, tris: tris.size, reach: Math.sqrt(far), cur: Float32Array.from(S.frames[0]), dots: [...at.values()].flatMap(({p, n}) => [...p, .07 + .035 * Math.sqrt(n), ...dot, 1])};
+  return {S, points: at.size, tris: tris.size, reach: Math.sqrt(far), cur: Float32Array.from(S.frames[0]), dots: [...at.values()].flatMap(({p, n}) => [...p, .07 + .035 * Math.sqrt(n), ...dot, 1])};
 }
 function show(i) {
-  SURFACE = FOLDS[i];
-  try { now = sheets[i] ??= make(SURFACE); }
+  const S = SURFACE = unpack(FOLDS[i]), r = S.rings, all = of(r), k = all.indexOf(i), old = view; last[r] = i;
+  try { views[r] ??= canvas(r); now = seen[i] ??= measure(S); }
   catch (e) { $('note').textContent = 'The model could not be drawn: ' + e.message; throw e; }
-  const old = view; view = now.view; start(); if (old) view.rot = old.rot;
-  sheets.forEach(s => s.c.hidden = s !== now); document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === i));
-  $('title').textContent = `${word[SURFACE.rings]} rings folded onto ${now.points} points`; $('peel').max = SURFACE.rings; $('peel').value = SURFACE.rings;
+  const same = old === views[r].view; view = views[r].view; if (!same) { start(); if (old) view.rot = old.rot; }
+  for (const q in views) views[q].c.hidden = +q !== r;
+  document.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === r));
+  $('which').textContent = `Folding ${k + 1} of ${all.length}`; $('prev').disabled = $('next').disabled = all.length < 2;
+  $('title').textContent = `${word[r]} folded onto ${now.points} points`; $('peel').max = r; if (!same) $('peel').value = r; $('peel').disabled = r === 1;
+  $('open').disabled = now.points === S.pos.length / 3;
   peel(); slice(); colour();
 }
+function step(d) { const all = of(SURFACE.rings), n = all.length; show(all[(all.indexOf(FOLDS.indexOf(SURFACE)) + d + n) % n]); }
 function open() {
-  const {S, cur, reach, points, tris} = now, N = S.frames.length - 1, x = $('open').value / 1000 * N, i = Math.min(N - 1, Math.floor(x)), t = x - i, a = S.frames[i], b = S.frames[i + 1];
+  const {S, cur, reach, points, tris} = now, flat = $('open').disabled, x = flat ? 0 : $('open').value / 1000; let i = 0; while (i < S.at.length - 2 && S.at[i + 1] <= x) i++;
+  const t = (x - S.at[i]) / (S.at[i + 1] - S.at[i]), a = S.frames[i], b = S.frames[i + 1], n = S.pos.length / 3, f = S.faces.length / 3;
   for (let j = 0; j < cur.length; j++) cur[j] = a[j] + t * (b[j] - a[j]);
   view.move(cur); view.radius = reach; view.dist = 4.3 * reach;       // keep the scale while it opens
-  $('openv').textContent = x === 0 ? 'shut' : x < 1 ? 'just apart' : `gap ${(S.gaps[i] + t * (S.gaps[i + 1] - S.gaps[i])).toFixed(3)}`;
-  const n = S.pos.length / 3, f = S.faces.length / 3;
-  $('note').textContent = (x === 0 ? `The exact folding: ${n} vertices share ${points} lattice points and ${f} triangles lie on ${tris}. Bigger dots hold more vertices.`
+  $('openv').textContent = flat ? 'no layers' : x === 0 ? 'shut' : i === 0 ? 'just apart' : `gap ${(S.gaps[i] + t * (S.gaps[i + 1] - S.gaps[i])).toFixed(3)}`;
+  $('note').textContent = (flat ? `The ${n} vertices use ${points} different lattice points, so this one has no layers to open.`
+    : x === 0 ? `The exact folding: ${n} vertices share ${points} lattice points and ${f} triangles lie on ${tris}. Bigger dots hold more vertices.`
     : `The same ${f} unit triangles with the layers apart. The sheet does not cross itself.`)
     + (byUp ? ' Yellow triangles belong to upward tetrahedra, blue ones to downward; every inner vertex has at least two of each.' : '');
   dirty = true;
 }
 function colour() {
-  if (byUp) { const gl = view.gl, a = new Float32Array(view.nf * 9); for (let f = 0; f < view.nf; f++) for (let i = 0; i < 3; i++) a.set(kind[SURFACE.up[f]], 9 * f + 3 * i);
+  if (byUp) { const gl = view.gl, a = new Float32Array(view.nf * 9); for (let f = 0; f < view.nf; f++) for (let i = 0; i < 3; i++) a.set(kind[+SURFACE.up[f]], 9 * f + 3 * i);
     gl.bindBuffer(gl.ARRAY_BUFFER, view.colBuf); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); } else view.setColors(ring);
   $('byup').setAttribute('aria-pressed', byUp); $('byring').setAttribute('aria-pressed', !byUp); open();
 }
 function peel() { const n = +$('peel').value; view.setShown(Array.from({length: SURFACE.rings + 1}, (_, k) => k <= n)); $('peelv').textContent = n === 1 ? 'ring 1' : '1 to ' + n; dirty = true; }
 function slice() { const s = +$('slice').value; view.cut = s ? now.reach * (1 - s / 50) : 1e3; $('slicev').textContent = s ? s + '%' : 'whole'; dirty = true; }
 function spin(on) { spinning = on; $('spin').textContent = on ? 'Stop turning' : 'Turn'; }
-function start() { view.rot = [1, 0, 0, 0, 1, 0, 0, 0, 1]; view.turn(.5, .35); view.zoom = SURFACE.rings === 3 ? 1.4 : 1.12; }
+function start() { view.rot = [1, 0, 0, 0, 1, 0, 0, 0, 1]; view.turn(.5, .35); view.zoom = SURFACE.rings === 1 ? .95 : 1.12; }
 $('open').oninput = open; $('peel').oninput = peel; $('slice').oninput = slice;
-$('sheets').onclick = e => { if (e.target.dataset.s) show(+e.target.dataset.s); };
+for (const r of ringsOf) { const b = document.createElement('button'); b.dataset.r = r; b.textContent = r === 1 ? '1 ring' : r + ' rings'; b.onclick = () => show(last[r] ?? of(r)[0]); $('sheets').append(b); }
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
 $('byup').onclick = () => { byUp = true; colour(); }; $('byring').onclick = () => { byUp = false; colour(); };
 $('dots').onclick = () => { showDots = !showDots; $('dots').setAttribute('aria-pressed', showDots); dirty = true; };
 $('spin').onclick = () => spin(!spinning);
-$('reset').onclick = () => { start(); $('open').value = 450; $('peel').value = SURFACE.rings; $('slice').value = 0; open(); peel(); slice(); };
+$('reset').onclick = () => { start(); $('open').value = 600; $('peel').value = SURFACE.rings; $('slice').value = 0; open(); peel(); slice(); };
 const sized = new ResizeObserver(() => dirty = true); sized.observe($('stage'));
 function frame(t) {
   if (spinning) view.turn(Math.min(t - then, 50) * .00025, 0);
@@ -100,7 +126,9 @@ function frame(t) {
   if (dirty) { dirty = false; view.draw({layers: showDots ? [{dots: now.dots, glow: false}] : [], hidden: .35}); }
   requestAnimationFrame(frame);
 }
-show(location.hash === '#three' ? 0 : FOLDS.length - 1); spin(spinning); requestAnimationFrame(frame);
+// #4-2 opens the second folding with four rings; without it the page starts with the deepest one
+const [r0, k0] = (location.hash === '#three' ? '#3' : location.hash).slice(1).split('-').map(Number), list = of(r0 || ringsOf[ringsOf.length - 1]);
+show(list[(k0 || 1) - 1] ?? list[0] ?? 0); spin(spinning); requestAnimationFrame(frame);
 }
 </script>
 </body>

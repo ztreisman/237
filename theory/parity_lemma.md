@@ -396,3 +396,31 @@ All 12 foldings with 3 or 4 rings that were tried satisfy the rule.
 **What does not carry over.** On the icosahedron each star is determined up to three choices and the chain a, x, y, z, c always exists. On the lattice the two stars at the
 tips share only 2 to 7 directions (2 in 39% of the allowed cases), and with 2 there is no chain around the point. So a contradiction needs a
 chain that runs through several shut hinges. Whether one is forced at some depth is OPEN.
+
+## 13. Stacked copies: a finite bound on the lattice from patches of fixed size
+
+Say a folding of D_n onto the lattice *opens* if it has a displacement u satisfying the first-order conditions of `lattice_layer.py`. Say a folding of an
+r-ring patch *holds m sheets* if m copies of it, all in the same place, open together: each copy has its own displacement, and the conditions
+apply inside every copy and between any two. The m sheets are *alike* if every condition is met by the same alternative in every copy, and
+by the same alternative for every two copies i < j.
+
+**Proposition (PROVED).** Suppose that for some r and m no folding of an r-ring patch holds m alike sheets. Then only finitely many D_n have a
+folding that opens. Shut hinges are allowed.
+Proof. D_n contains at least c_r 2.618^n disjoint r-ring patches. Identify each with one model patch, preserving orientation. The folded patch is
+determined by the place of its centre, at most (2n+1)^3 up to a constant factor, and one of finitely many foldings and directions. So for large n
+any number M of disjoint patches have the same folded image. Restrict u to them: they open together. Each copy meets its conditions by one of finitely
+many choices of alternatives, and so does each pair i < j. By Ramsey's theorem, for M large enough some m of the copies are alike. QED
+
+This asks less than bounding the depth directly: r may be smaller than the largest number of rings that fold. It extends the plan of section 3 to
+shut hinges, where a second copy may lie beside the first as well as inside it. It says nothing yet about real sheets: that needs the first-order
+conditions to follow at every spacing, as section 5 shows for open hinges.
+
+**Search (`COPIES=m ALIKE=1 lattice_learn.py`).** A pattern of hinges is forbidden when m copies of it cannot open together. A pattern that blocks one sheet
+blocks m, so the patterns learned in the 5-ring searches can be reused.
+
+**Found so far (OPEN question, examples only).**
+- 3 rings hold four alike sheets (`data/stack_r3_m4.npz`: 85 vertices on 35 lattice points, all conditions between and inside the sheets checked
+  separately from the solver). So r must be at least 4.
+- Stacking is rare among foldings that open: of 13 such 3-ring foldings from earlier searches, none holds two sheets.
+- 4 rings: one folding holds two alike sheets when only the order of triangles in the same place is required (floating-point linear programs). Under all
+  conditions, and for three sheets, nothing is found or excluded.

@@ -3,7 +3,8 @@ A folding is a hinge type on every inner edge: 0 shut, 1 tetra (70.5), 2 octa (1
 SAT solver: every star is one of the 22 types that can open. Each proposed folding is checked for a first-order opening (z3, exact, the rules
 of lattice_layer.py). If a set of triangles cannot open, it is shrunk to a minimal connected one, and that pattern is forbidden at every
 place of the tiling. UNSAT = no folding with that many rings opens to first order.
-  python lattice_learn.py RINGS SECONDS SEED [first] [START.npz]     START: a folding of fewer rings to begin from; 'first' stops at the first find"""
+  python lattice_learn.py RINGS SECONDS SEED [first] [START.npz]     START: a folding of fewer rings to begin from; 'first' stops at the first find
+Environment COPIES=m: m disjoint sheets with the same folding, lying over the same place. EXHAUSTED then means: no folding holds m such sheets."""
 import json, os, random, re, shutil, subprocess, sys, time
 from collections import deque
 import numpy as np
@@ -60,7 +61,19 @@ def unfold(T, hinge, tris):
         i += 1
     return pos, tree, len(seen) == len(tris)
 
+COPIES = int(os.environ.get("COPIES", 1))        # >1: that many disjoint sheets with the same folding in the same place; vertex a of sheet c is a + c * (number of vertices)
+ALIKE = "ALIKE" in os.environ                    # any two of them layered in the same way: enough to exclude, since this can be arranged by choosing among many copies
 def conditions(T, tris, pos):
+    """pairs of triangles with their alternatives, over all copies; the triangles are named as in the first copy"""
+    if COPIES == 1: return pairs(tris, pos)
+    n = T.D.n; up = [(a + n * c, b + n * c, d + n * c) for c in range(COPIES) for a, b, d in tris]; P = {a + n * c: p for a, p in pos.items() for c in range(COPIES)}
+    if not ALIKE: return [(tuple(a % n for a in t), tuple(a % n for a in q), alts) for t, q, alts in pairs(up, P)]
+    both = {}                       # same alternative for every two copies i < j, and for every copy with itself (Ramsey)
+    for t, q, alts in pairs(up, P):  # the later copy comes first, and the alternatives of a pair are listed in an order that depends on the places only
+        k = (tuple(a % n for a in t), tuple(a % n for a in q), t[0] // n > q[0] // n)
+        both[k] = [x + y for x, y in zip(both[k], alts, strict=True)] if k in both else alts
+    return [(t, q, alts) for (t, q, _), alts in both.items()]
+def pairs(tris, pos):
     """pairs of triangles with their alternatives (rules of lattice_layer.py)"""
     lay = {}; out = []
     for t in tris:
@@ -87,19 +100,23 @@ def opens(T, tris, pos, core=False, conds=None, tries=60):
     """can these triangles open to first order? With core=True an unsat answer comes with the set of triangles responsible.
     (None, None): undecided after so many tries"""
     if conds is None: conds = conditions(T, tris, pos)
-    vs = sorted({a for t in tris for a in t}); nm = lambda t: "t%d_%d_%d" % t; w = ["(declare-const u%d_%d Real)" % (a, i) for a in vs for i in range(3)]; E = {}      # SMT-LIB text: far faster than building terms in Python
+    vs = sorted({a + T.D.n * c for t in tris for a in t for c in range(COPIES)}); nm = lambda t: "t%d_%d_%d" % t; w = ["(declare-const u%d_%d Real)" % (a, i) for a in vs for i in range(3)]; E = {}      # SMT-LIB text: far faster than building terms in Python
     if core: w += ["(declare-const %s Bool)" % nm(t) for t in tris]
     for t in tris:
         for e in ((t[0], t[1]), (t[0], t[2]), (t[1], t[2])): E.setdefault(e, []).append(t)
     for (a, b), q in E.items():
-        c = "(= %s 0)" % linear(a, b, sub(pos[a], pos[b])); w.append("(assert (=> (or %s) %s))" % (" ".join(map(nm, q)), c) if core else "(assert %s)" % c)
+        
+        for k in range(COPIES): c = "(= %s 0)" % linear(a + T.D.n * k, b + T.D.n * k, sub(pos[a], pos[b])); w.append("(assert (=> (or %s) %s))" % (" ".join(map(nm, q)), c) if core else "(assert %s)" % c)
+    if ORDER: w += order(T, tris, pos, conds, nm, core)
     for t, q, alts in conds:
         c = "(or %s)" % " ".join("(and %s)" % " ".join("(> %s 0)" % linear(a, b, d) for a, b, d in alt) for alt in alts) if alts else "false"
         w.append("(assert (=> (and %s %s) %s))" % (nm(t), nm(q), c) if core else "(assert %s)" % c)
+    if DUMP: q0 = "\n".join(w)
     for k in range(tries):                    # both solvers now and then get lost for hours: restart in a new order, with growing limits
-        lim = 2 * 1.35 ** k
-        if YICES and (k % 4 or len(tris) > 60) and k % 4 != 3:
-            a = yices(w, [nm(t) for t in tris] if core else [], vs, tris, lim, k)
+        lim = 8 * 1.35 ** k      # Yices with the statements in their own order is by far the best on large patches: every other try, always first
+        if DUMP and k == 5: open(f"runs/hard_{int(time.time() * 1000)}_{'core' if core else 'plain'}_{len(tris)}.smt2", "w").write(q0 + "\n; ask " + " ".join(map(nm, tris)))
+        if YICES and (k % 4 != 3 or COPIES * len(tris) > 60):
+            a = yices(w, [nm(t) for t in tris] if core else [], vs, tris, lim, k if k % 2 else 0)
             if a: break
         else:
             a = None; Z = z3.SolverFor("QF_LRA"); Z.set("timeout", int(1000 * lim), "random_seed", k); Z.from_string("\n".join(w)); r = Z.check([z3.Bool(nm(t)) for t in tris] if core else [])
@@ -112,8 +129,30 @@ def opens(T, tris, pos, core=False, conds=None, tries=60):
     if not core: return False, None
     names = {nm(t): t for t in tris}; return False, {names[str(x)] for x in Z.unsat_core()}
 
+ORDER, DUMP = int(os.environ.get("ORDER", 1)), "DUMP" in os.environ
+def order(T, tris, pos, conds, nm, core):
+    """extra clauses that follow from the rest: 'above' is transitive among triangles in the same place. Booleans b: the first alternative holds"""
+    n = T.D.n; w = []; b = {}; at = {}
+    for j, (t, q, alts) in enumerate(conds):
+        if len(alts) != 2 or {pos[a] for a in t} != {pos[a] for a in q}: continue
+        g = "(=> (and %s %s) " % (nm(t), nm(q)) if core else "(=> true "; w.append("(declare-const b%d Bool)" % j)
+        for alt, l in zip(alts, ("b%d" % j, "(not b%d)" % j)): w.append("(assert %s(=> %s (and %s))))" % (g, l, " ".join("(> %s 0)" % linear(x, y, d) for x, y, d in alt)))
+        for i in range(0, len(alts[0]), 3):
+            x, y, _ = alts[0][i]; P, Q = (t, x // n), (q, y // n); b[P, Q] = "b%d" % j; b[Q, P] = "(not b%d)" % j; at.setdefault(frozenset(pos[a] for a in t), set()).update((P, Q))
+    seen = set()
+    for L in at.values():
+        L = sorted(L)
+        for x in L:
+            for y in L:
+                for z in L:
+                    if x < y and x < z and y != z and (x, y) in b and (y, z) in b and (z, x) in b:      # no cycle x > y > z > x
+                        c = frozenset((b[x, y], b[y, z], b[z, x])); k = (c, frozenset((x[0], y[0], z[0])) if core else 0)
+                        if k in seen: continue
+                        seen.add(k); f = "(not (and %s))" % " ".join(sorted(c)); w.append("(assert (=> (and %s) %s))" % (" ".join(map(nm, sorted(k[1]))), f) if core else "(assert %s)" % f)
+    return w
+HURRY = int(os.environ.get("HURRY", 0))       # give up on a folding after so many tries, to look for examples only
 YICES = os.environ.get("YICES") or shutil.which("yices-smt2")      # exact as well, and far faster than z3 on large patches
-SLOW = [5]
+SLOW = [3]
 def yices(w, names, vs, tris, lim, k):
     if k: w = [x for x in w if x.startswith("(d")] + random.Random(k).sample([x for x in w if x.startswith("(a")], sum(x.startswith("(a") for x in w))
     head = "(set-option :produce-unsat-assumptions true)\n" if names else ""
@@ -280,6 +319,16 @@ class Learn:
         if s.reg[-1] != [frozenset(T.F)]: s.reg.append([frozenset(T.F)])
         return s.reg
     def check(s, hinge, stop):
+        """one sheet first, then two, then all: what fails for few sheets fails for more, and is much quicker to find"""
+        global COPIES
+        top = COPIES
+        try:
+            for COPIES in sorted({1, min(2, top), top}):
+                got, pos = s.check1(hinge, stop)
+                if got: break
+        finally: COPIES = top
+        return got, pos
+    def check1(s, hinge, stop):
         """learn patterns from this folding; [] if it opens as a whole. Larger patches are tested only when all smaller ones open."""
         T = s.T; got = []; s.bad = None; pos, _, ok = unfold(T, hinge, T.F); assert ok
         assert sum(x * x for x in VT[0]) != 2 or all(sum(x * x for x in sub(pos[a], pos[b])) == 2 for a, b in T.on)       # on the FCC lattice
@@ -291,22 +340,33 @@ class Learn:
                 if time.time() > stop: return got, pos
                 R = L.pop()
                 if R & used and len(R) < len(T.F): continue
-                key = hash((stack, level, tuple(hinge[e] for e in s.redges(R)), min(R)))
+                key = hash((COPIES, stack, level, tuple(hinge[e] for e in s.redges(R)), min(R)))
                 if key in s.fine: continue
-                cd = [x for x in al if x[0] in R and x[1] in R and x[0] not in used and x[1] not in used]; tr = sorted(R); ok, c = opens(T, tr, pos, conds=cd, tries=3 if used & R else 60)
-                if ok is None: continue       # only a search for further contradictions: not needed
+                cd = [x for x in al if x[0] in R and x[1] in R and x[0] not in used and x[1] not in used]; tr = sorted(R); ok, c = opens(T, tr, pos, conds=cd, tries=3 if used & R else HURRY or 60)
+                if ok is None:
+                    if used & R or used: continue       # only a search for further contradictions: not needed
+                    return s.skip(R, hinge), pos
                 if ok:
                     if not used & R: s.fine.add(key); s.u = c
                     continue
-                ok, c = opens(T, tr, pos, core=True, conds=cd, tries=3 if used & R else 60)
-                if ok is None: continue
+                ok, c = opens(T, tr, pos, core=True, conds=cd, tries=3 if used & R else HURRY or 60)
+                if ok is None:
+                    if used: continue
+                    return s.skip(R, hinge), pos
                 S = connect(T, c, R); S = shrink(T, S, hinge, s.rnd, stack) if len(S) <= (100 if stack else 45) else S; _, tree, _ = unfold(T, hinge, S)
                 if len(S) > 30: s.big += 1; t0 = s.rnd.choice(sorted(S)); W = {t0}; [W.update({x for t in W for x in nbr(T, t)}) for _ in range(3)]; s.bad = (s.bad or set()) | W      # no small cause: change something in it
                 else: s.bad = (s.bad or set()) | S | s.also(tree, hinge)
-                n = f"{'s' if stack else 'f'}{level}"; got.append((len(S), s.forbid(tree))); used |= S; s.level[n] = s.level.get(n, 0) + 1
+                n = f"{COPIES}{'s' if stack else 'f'}{level}"; got.append((len(S), s.forbid(tree))); used |= S; s.level[n] = s.level.get(n, 0) + 1
                 if len(R) == len(T.F) and len(got) < 8: L.append(R)          # the whole sheet: look for more contradictions away from this one
             if got: s.stall = s.stall + 1 if level == len(s.regions()) - 1 else s.stall; break
         return got, pos
+    skipped = 0; skips = {}
+    def skip(s, R, hinge):
+        """undecided for too long (HURRY): never propose this patch here again, and give up the claim of exhaustion"""
+        s.skipped += 1; s.sat.add_clause([-s.T.var(e, hinge[e]) for e in s.redges(R)]); t0 = s.rnd.choice(sorted(R)); W = {t0}
+        for _ in range(4): W |= {x for t in W for x in nbr(s.T, t)}
+        s.skips[COPIES, len(R)] = s.skips.get((COPIES, len(R)), 0) + 1
+        s.bad = W if s.rnd.random() < .5 else None; return [(0, 0)]         # half of the time go somewhere else altogether
     def also(s, tree, hinge):
         """triangles of all other places where this folding contains the pattern"""
         on = {s.T.var(e, ty) for e, ty in hinge.items()}; out = set(); inv = list(s.T.inner)
@@ -341,14 +401,15 @@ if __name__ == "__main__":
     if not G.prev: G.prev = {e: G.rnd.randrange(4) for e in T.inner}
     while time.time() - t0 < sec:
         q = time.time(); old = G.prev; h = G.propose(); ts += time.time() - q; r += 1
+        if h is None and G.skipped: print("nothing left, but", G.skipped, "foldings were skipped: no conclusion", flush=True); break
         if h is None: print(f"EXHAUSTED: no folding with {rings} rings opens to first order; {len(G.pat)} patterns, round {r}, t {time.time() - t0:.0f}", flush=True); break
         ch = sum(h[e] != old.get(e) for e in h); q = time.time(); got, pos = G.check(h, t0 + sec); tc += time.time() - q
         if not got and time.time() - t0 < sec:
             n = T.D.n; found += 1
             if found == 1: print(f"FOUND a folding with {rings} rings that opens to first order; {len(G.pat)} patterns, round {r}, t {time.time() - t0:.0f}", flush=True)
-            if found <= 20: np.savez(f"{f}_f{found}.npz", X0=np.array([pos[v] for v in range(n)]) / 2 ** .5, U=np.array([G.u[v] for v in range(n)]))
+            if found <= 20: np.savez(f"{f}_f{found}.npz", X0=np.array([pos[v] for v in range(n)]) / 2 ** .5, U=np.array([G.u[v] for v in range(n * COPIES)]))
             G.sat.add_clause([-T.var(e, ty) for e, ty in h.items()])
             if "first" in sys.argv: break
         if time.time() - tp > 15: tp = time.time(); sent, n = pool(G, tag, sent, seen)
-        if time.time() - last > 30: last = time.time(); print(f"  round {r}: changed {ch} of {len(h)}, new sizes {sorted(x[0] for x in got)[:10]}, patterns {len(G.pat)}, in use {G.act} as {G.nc} clauses, found {found}, levels {G.level}, wide {G.wide}, big {G.big}, sat {ts:.0f}s check {tc:.0f}s, t {time.time() - t0:.0f}", flush=True)
+        if time.time() - last > 30: last = time.time(); print(f"  round {r}: changed {ch} of {len(h)}, new sizes {sorted(x[0] for x in got)[:10]}, patterns {len(G.pat)}, in use {G.act} as {G.nc} clauses, found {found}, levels {G.level}, wide {G.wide}, big {G.big}, skipped {G.skips}, sat {ts:.0f}s check {tc:.0f}s, t {time.time() - t0:.0f}", flush=True)
     pool(G, tag, sent, seen); print("patterns", len(G.pat), "found", found, "end t %.0f" % (time.time() - t0), flush=True)
